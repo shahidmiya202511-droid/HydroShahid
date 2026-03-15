@@ -1,0 +1,2681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HydroLens v1 — NEPSE Hydropower Analyser</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f5f2eb;--panel:#fff;--bdr:#d8d2c5;
+  --ink:#1a1a18;--ink2:#4a4a42;--ink3:#8a8a7a;
+  --river:#1a6b8a;--river2:#2a8fbc;--riverlt:#e0f0f7;
+  --mtn:#2d5a3d;--mtnlt:#e0ede5;
+  --gold:#c4830a;--goldlt:#fdf0dc;
+  --red:#b83232;--redlt:#fce8e8;
+  --mono:'JetBrains Mono',monospace;
+}
+body{background:var(--bg);color:var(--ink);font-family:'Segoe UI',sans-serif;min-height:100vh}
+/* header */
+header{background:#111;padding:0 24px;display:flex;align-items:stretch;justify-content:space-between;border-bottom:3px solid var(--river)}
+.logo{display:flex;flex-direction:column;justify-content:center;padding:12px 0;color:#fff;font-size:18px;font-weight:700}
+.logo span{color:var(--river2)}
+.logo small{font-family:var(--mono);font-size:8px;color:#555;letter-spacing:2px}
+nav{display:flex}
+.nav-btn{font-family:var(--mono);font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:0 18px;border:none;background:none;color:#666;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-3px}
+.nav-btn:hover{color:#fff}
+.nav-btn.active{color:var(--river2);border-bottom-color:var(--river2)}
+.hdr-right{display:flex;align-items:center;gap:8px}
+/* globals bar */
+.gbar{background:#1a1a1a;padding:7px 24px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #222}
+.gbar label{font-family:var(--mono);font-size:9px;color:#555;letter-spacing:1px;text-transform:uppercase}
+.gbar input{background:#111;border:1px solid #333;color:var(--river2);font-family:var(--mono);font-size:12px;padding:3px 6px;border-radius:3px;width:72px}
+/* layout */
+.page{display:none;padding:20px 24px}
+.page.active{display:block}
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--bdr);border-radius:5px;padding:16px;margin-bottom:16px}
+.ptitle{font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink3);padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--bdr)}
+/* grids */
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+/* stat cards */
+.sc{background:var(--panel);border:1px solid var(--bdr);border-radius:5px;padding:14px;border-top:3px solid var(--bdr)}
+.sc.river{border-top-color:var(--river)}.sc.mtn{border-top-color:var(--mtn)}.sc.gold{border-top-color:var(--gold)}.sc.red{border-top-color:var(--red)}
+.sc-lbl{font-family:var(--mono);font-size:9px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;margin-bottom:6px}
+.sc-val{font-size:18px;font-weight:700;margin-bottom:3px}
+.sc-sub{font-family:var(--mono);font-size:9px;color:var(--ink3)}
+/* table */
+.tbl-wrap{overflow-x:auto}.sec-tbl-wrap{overflow-x:auto;overflow-y:auto;max-height:70vh;border-radius:0 0 5px 5px}
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{font-family:var(--mono);font-size:7.5px;letter-spacing:.5px;text-transform:uppercase;color:var(--ink3);padding:4px 5px;text-align:left;border-bottom:2px solid var(--bdr);white-space:nowrap}
+td{padding:3px 5px;border-bottom:1px solid var(--bdr);font-family:var(--mono);vertical-align:middle;font-size:10px}
+tr:hover td{background:#fafaf8}
+.up{color:var(--mtn);font-weight:600}.dn{color:var(--red)}.warn{color:var(--gold)}
+.proj-row td{background:#f0f7ff!important;color:var(--river);font-style:italic}
+/* inputs */
+input.ei{font-family:var(--mono);font-size:10px;border:1px solid var(--bdr);border-radius:3px;padding:2px 4px;background:var(--bg);width:100%}
+input.ei:focus{outline:none;border-color:var(--river);background:#fff}
+select.ei{font-family:var(--mono);font-size:11px;border:1px solid var(--bdr);border-radius:3px;padding:3px 6px;background:var(--bg)}
+/* buttons */
+.btn{font-family:var(--mono);font-size:10px;padding:6px 14px;border-radius:3px;border:none;cursor:pointer}
+.btn-river{background:var(--river);color:#fff}.btn-river:hover{background:var(--river2)}
+.btn-out{background:transparent;border:1px solid var(--bdr);color:var(--ink2)}.btn-out:hover{border-color:var(--river);color:var(--river)}
+.btn-red{background:var(--red);color:#fff}
+/* chart */
+.ch-wrap{position:relative;height:200px}
+/* modal */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--panel);border-radius:8px;padding:24px;width:460px;max-width:95vw}
+.modal h3{font-size:15px;margin-bottom:16px;font-weight:700}
+.mrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.mf label{font-family:var(--mono);font-size:9px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:3px}
+.mf input{width:100%;border:1px solid var(--bdr);border-radius:3px;padding:6px 9px;font-family:var(--mono);font-size:12px}
+/* toast */
+.toast{position:fixed;bottom:20px;right:20px;background:#111;color:#fff;font-family:var(--mono);font-size:11px;padding:9px 16px;border-radius:4px;z-index:999}
+/* formula editor */
+.fe{margin-bottom:16px}
+.fe label{font-family:var(--mono);font-size:9px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:4px}
+.fe textarea{width:100%;font-family:var(--mono);font-size:11px;border:1px solid var(--bdr);border-radius:3px;padding:7px;background:#fafaf8;resize:vertical;min-height:44px}
+.fe .vars{font-family:var(--mono);font-size:9px;color:var(--ink3);margin-top:3px}
+.fe .vars span{background:var(--bg);border:1px solid var(--bdr);border-radius:2px;padding:1px 5px;margin-right:3px;display:inline-block}
+.fe-err{color:var(--red);font-size:9px;font-family:var(--mono);margin-top:2px;display:block}
+/* co-bar — search bar */
+.cobar{background:#1e1e1e;border-bottom:1px solid #2a2a2a;padding:7px 24px;display:flex;align-items:center;gap:10px;position:relative}
+.cobar-label{font-family:var(--mono);font-size:9px;color:#555;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}
+.cobar-search{font-family:var(--mono);font-size:12px;padding:5px 12px;border-radius:20px;border:1px solid #444;background:#2a2a2a;color:#ccc;outline:none;width:180px;transition:border .15s}
+.cobar-search:focus{border-color:var(--river2);color:#fff}
+.cobar-active{font-family:var(--mono);font-size:12px;padding:5px 13px;border-radius:20px;border:1px solid var(--river2);background:var(--river);color:#fff;white-space:nowrap}
+.cobar-count{font-family:var(--mono);font-size:9px;color:#555;letter-spacing:1px;white-space:nowrap}
+.cobar-dropdown{position:absolute;top:100%;left:0;right:0;background:#1e1e1e;border:1px solid #333;border-top:none;z-index:1000;max-height:260px;overflow-y:auto;display:none}
+.cobar-dropdown.open{display:block}
+.cobar-drop-item{font-family:var(--mono);font-size:11px;padding:7px 24px;cursor:pointer;color:#ccc;border-bottom:1px solid #2a2a2a;display:flex;align-items:center;gap:8px}
+.cobar-drop-item:hover{background:#2a3a4a;color:#fff}
+.cobar-drop-item.active{background:#1a3a5a;color:var(--river2)}
+.cobar-drop-ticker{font-weight:700;min-width:60px}
+.cobar-drop-name{color:#666;font-size:10px;flex:1}
+.cobar-drop-mw{color:#555;font-size:9px}
+/* sector table */
+.sec-tbl{width:100%;border-collapse:collapse;font-size:12px}
+.sec-tbl th{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.3px;
+  padding:6px 7px;text-align:center;white-space:nowrap;
+  background:#1a5c7a;color:#fff;cursor:pointer;user-select:none;
+  position:sticky;top:0;z-index:4;border-right:1px solid #2a7a9a;line-height:1.3}
+.sec-tbl th:first-child{text-align:center;border-radius:4px 0 0 0;position:sticky;left:0;top:0;z-index:6;background:#1a5c7a!important;min-width:28px;max-width:28px;width:28px}
+.sec-tbl th:first-child:hover{background:#2a8fbc}
+.sec-tbl th:nth-child(2){text-align:left;position:sticky;left:27px;top:0;z-index:6;background:#1a5c7a;border-right:2px solid #2a7a9a}
+.sec-tbl th:nth-child(2):hover{background:#2a8fbc}
+.sec-tbl th:last-child{border-radius:0 4px 0 0;border-right:none}
+.sec-tbl th:hover{background:#2a8fbc}
+.sec-tbl th .sort-arrow{display:block;font-size:8px;opacity:.6;margin-top:1px}
+.sec-tbl th.sorted{background:#2a8fbc}
+.sec-tbl th.sorted .sort-arrow{opacity:1}
+.sec-tbl td{padding:4px 7px;border-bottom:1px solid #eee;font-family:var(--mono);font-size:11px;vertical-align:middle;text-align:right}
+.sec-tbl td:first-child{text-align:center;position:sticky;left:0;z-index:2;background:#f0f4f7!important;min-width:28px;max-width:28px;width:28px;color:var(--ink3);font-size:9px;padding:4px 3px}
+.sec-tbl td:nth-child(2){text-align:left;position:sticky;left:27px;z-index:2;background:#fff;border-right:2px solid #d0e8f0;box-shadow:-1px 0 0 #f0f4f7}
+.sec-tbl tbody tr:nth-child(even) td:first-child,.sec-tbl tbody tr:nth-child(even) td:nth-child(2){background:#f8f9fb}
+.sec-tbl tbody tr:nth-child(odd)  td:first-child,.sec-tbl tbody tr:nth-child(odd)  td:nth-child(2){background:#fff}
+.sec-tbl tr:hover td:first-child,.sec-tbl tr:hover td:nth-child(2){background:#e8f4fb!important}
+.sec-tbl tr.active-row td:first-child,.sec-tbl tr.active-row td:nth-child(2){background:#d0eaf7!important}
+.sec-tbl tbody tr:nth-child(even) td{background:#f8f9fb}
+.sec-tbl tbody tr:nth-child(odd)  td{background:#fff}
+.sec-tbl tr:hover td{background:#e8f4fb!important;cursor:pointer}
+.sec-tbl tr.active-row td{background:#d0eaf7!important;font-weight:600}
+.sec-tbl .sym{font-weight:700;color:var(--river);font-size:13px;letter-spacing:.5px}
+.sec-tbl .up{color:var(--mtn);font-weight:600}
+.sec-tbl .dn{color:var(--red);font-weight:600}
+.sec-tbl .neu{color:var(--ink3)}
+.sec-tbl .yoy-up{color:var(--mtn);font-weight:700}
+.sec-tbl .yoy-dn{color:var(--red);font-weight:700}
+.th-sub{display:none}
+.badge-under{font-family:var(--mono);font-size:8px;background:var(--mtn);color:#fff;padding:2px 5px;border-radius:2px}
+.badge-over {font-family:var(--mono);font-size:8px;background:var(--red); color:#fff;padding:2px 5px;border-radius:2px}
+.badge-proj {font-family:var(--mono);font-size:8px;background:var(--river);color:#fff;padding:2px 5px;border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- ── PASSWORD LOCK SCREEN ── -->
+
+
+<div id="lock-screen" style="
+  position:fixed;inset:0;z-index:99999;
+  background:linear-gradient(135deg,#0a1628 0%,#0d2137 50%,#0a1628 100%);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Segoe UI',sans-serif;">
+  <div style="
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.1);
+    border-radius:16px;padding:40px 36px;
+    width:320px;max-width:90vw;
+    box-shadow:0 24px 64px rgba(0,0,0,0.6);
+    text-align:center;">
+    <div style="font-size:36px;margin-bottom:8px;">🔒</div>
+    <div style="color:#7fc8e8;font-size:22px;font-weight:700;letter-spacing:1px;margin-bottom:4px;">HydroLens</div>
+    <div style="color:#4a7a9a;font-size:11px;letter-spacing:2px;margin-bottom:28px;">NEPSE HYDROPOWER ANALYSER</div>
+    <div style="color:#8ab0c8;font-size:12px;margin-bottom:10px;letter-spacing:.5px;">ENTER PASSWORD TO CONTINUE</div>
+    <input id="lock-input" type="password"
+      placeholder="Password"
+      style="
+        width:100%;box-sizing:border-box;
+        background:rgba(255,255,255,0.07);
+        border:1px solid rgba(255,255,255,0.15);
+        border-radius:8px;padding:12px 14px;
+        color:#fff;font-size:15px;outline:none;
+        letter-spacing:2px;text-align:center;
+        margin-bottom:12px;"
+      onkeydown="if(event.key==='Enter')checkLock()"/>
+    <button onclick="checkLock()" style="
+      width:100%;padding:12px;border:none;border-radius:8px;
+      background:linear-gradient(135deg,#1a7abf,#0d5a8a);
+      color:#fff;font-size:14px;font-weight:700;
+      letter-spacing:1px;cursor:pointer;
+      transition:opacity .2s;"
+      onmouseover="this.style.opacity='.85'"
+      onmouseout="this.style.opacity='1'">UNLOCK</button>
+    <div id="lock-err" style="color:#ff6b6b;font-size:11px;margin-top:10px;min-height:16px;"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // If already unlocked this session, skip lock screen
+  if(sessionStorage.getItem('hl_unlocked')==='1'){
+    document.getElementById('lock-screen').style.display='none';
+  } else {
+    // Block app init until password entered — hide app content
+    document.addEventListener('DOMContentLoaded',function(){
+      var inp=document.getElementById('lock-input');
+      if(inp) inp.focus();
+    });
+  }
+})();
+function checkLock(){
+  var inp=document.getElementById('lock-input');
+  var err=document.getElementById('lock-err');
+  var correct='Sh@hid202511';
+  if(inp.value===correct){
+    sessionStorage.setItem('hl_unlocked','1');
+    // ── SEED DATA on correct password ──
+    // Only seed if localStorage is empty (fresh browser/device)
+    if(!localStorage.getItem('hydrolens_v1')){
+      seedData();
+      persist();
+    }
+    var ls=document.getElementById('lock-screen');
+    ls.style.transition='opacity .4s';
+    ls.style.opacity='0';
+    setTimeout(function(){ls.style.display='none';},400);
+    err.textContent='';
+  } else {
+    err.textContent='Incorrect password. Try again.';
+    inp.value='';
+    inp.focus();
+    inp.style.border='1px solid #ff6b6b';
+    setTimeout(function(){inp.style.border='1px solid rgba(255,255,255,0.15)';},1200);
+  }
+}
+</script>
+
+<header>
+  <div class="logo">Hydro<span>Lens</span><small>NEPSE HYDROPOWER ANALYSER</small></div>
+  <nav id="nav"></nav>
+  <div class="hdr-right" id="hdr-right"></div>
+</header>
+
+<div class="gbar" id="gbar"></div>
+<div class="cobar" id="cobar"></div>
+
+<div id="page-dashboard" class="page active">
+  <div id="dash-content"></div>
+</div>
+<div id="page-quarters" class="page">
+  <div id="q-content"></div>
+</div>
+<div id="page-valuation" class="page">
+  <div id="val-content"></div>
+</div>
+<div id="page-compare" class="page">
+  <div id="cmp-content"></div>
+</div>
+<div id="page-formulas" class="page">
+  <div class="panel" id="formulas-panel"></div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal" id="modal-inner"></div>
+</div>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════════════════════════
+var SEASONAL = {1:0.42, 2:0.24, 3:0.13, 4:0.21};
+
+var DEF_F = {
+  fin_cost:   'return (loanBalance * loanRate/100/4) + (bondBalance * bondRate/100/4);',
+  ebit:       'return revenue - opex;',
+  net_profit: 'return (ebit - finCost - maintenanceCost) * (1 - taxRate/100);',
+  eps:        'return shares > 0 ? netProfit / shares : 0;',
+  roe:        'return equity > 0 ? (netProfit / equity) * 100 : 0;',
+  graham:     'if(bvps<=0) return 0; var eps=annualEPS<=0?1:annualEPS; return Math.sqrt(22.5 * eps * bvps);',
+  ddm:        'var r=discountRate/100,g=growthRate/100; if(r<=g) return dps*20; return dps*(1+g)/(r-g);',
+  dps:        'return shares > 0 ? (netProfit * payoutRatio/100) / shares : 0;'
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+var companies = [];
+var G = {nrb:5.5, loanRate:9.5, bondRate:8.0, discount:12.0, growth:4.0, tax:20.0};
+var F = {};
+var activePage = 'dashboard';
+var activeCo   = {dashboard:null, quarters:null, valuation:null};
+var chartObjs  = {};
+
+// ═══════════════════════════════════════════════════════════════════
+// STORAGE
+// ═══════════════════════════════════════════════════════════════════
+// ── Storage: uses a fixed key so data survives any filename or version change ──
+// Writes to: localStorage 'hydrolens_v1' (primary, persists forever)
+//            sessionStorage 'hydrolens_v1' (same-tab backup)
+//            legacy hl3_* keys (backward compat for older versions)
+// On load: tries unified key first, falls back to legacy keys and migrates them.
+var STORE_KEY = 'hydrolens_v1';
+
+function persist() {
+  try {
+    var payload = JSON.stringify({companies:companies, globals:G, flags:F, ts:Date.now()});
+    localStorage.setItem(STORE_KEY, payload);
+    sessionStorage.setItem(STORE_KEY, payload);
+    // also keep legacy keys so v1 can still read if needed
+    localStorage.setItem('hl3_co', JSON.stringify(companies));
+    localStorage.setItem('hl3_g',  JSON.stringify(G));
+    localStorage.setItem('hl3_f',  JSON.stringify(F));
+  } catch(e){}
+}
+
+function hydrate() {
+  var loaded = false;
+  // 1. Try unified key (v2+)
+  try {
+    var raw = localStorage.getItem(STORE_KEY) || sessionStorage.getItem(STORE_KEY);
+    if(raw) {
+      var d = JSON.parse(raw);
+      if(d.companies && d.companies.length) {
+        companies = d.companies;
+        if(d.globals) Object.assign(G, d.globals);
+        if(d.flags)   Object.assign(F, d.flags);
+        loaded = true;
+      }
+    }
+  } catch(e){}
+  // 2. Fallback to legacy keys (v1 and earlier)
+  if(!loaded) {
+    try { var c=localStorage.getItem('hl3_co'); if(c) companies=JSON.parse(c); } catch(e){}
+    try { var g=localStorage.getItem('hl3_g');  if(g) G=JSON.parse(g);         } catch(e){}
+    try { var f=localStorage.getItem('hl3_f');  if(f) F=JSON.parse(f);         } catch(e){}
+    if(companies.length) persist(); // migrate into unified key
+  }
+  // merge missing formula keys
+  Object.keys(DEF_F).forEach(function(k){ if(!F[k]) F[k]=DEF_F[k]; });
+  // seedData() called by checkLock() on first unlock — not here
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function fL(n) {
+  if(n==null||isNaN(n)) return '—';
+  n=+n;
+  if(Math.abs(n)>=1e7) return (n/1e7).toFixed(2)+'Cr';
+  if(Math.abs(n)>=1e5) return (n/1e5).toFixed(2)+'L';
+  return Math.round(n).toLocaleString();
+}
+function f2(n) { return (n==null||isNaN(n)) ? '—' : (+n).toFixed(2); }
+function fM(n) { return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'K':''+n; }
+function parseQY(s) { var m=s.match(/Q(\d)\s*(\d+)/); return m?[+m[1],+m[2]]:[1,2080]; }
+function nextQY(q,y){ return q>=4?[1,y+1]:[q+1,y]; }
+function qOf(s)    { return parseQY(s)[0]; }
+
+// ═══════════════════════════════════════════════════════════════════
+// DOM HELPERS — building elements without innerHTML string injection
+// ═══════════════════════════════════════════════════════════════════
+function el(tag, props, children) {
+  var e = document.createElement(tag);
+  if(props) Object.keys(props).forEach(function(k){
+    if(k==='css') e.style.cssText = props[k];
+    else if(k==='cls') e.className = props[k];
+    else if(k==='text') e.textContent = props[k];
+    else e[k] = props[k];
+  });
+  if(children) children.forEach(function(c){ if(c) e.appendChild(c); });
+  return e;
+}
+function txt(t){ return document.createTextNode(t); }
+function clr(e){ while(e.firstChild) e.removeChild(e.firstChild); }
+
+// ═══════════════════════════════════════════════════════════════════
+// FORMULA ENGINE
+// ═══════════════════════════════════════════════════════════════════
+function runF(name, vars) {
+  try {
+    var keys=Object.keys(vars), vals=keys.map(function(k){return vars[k];});
+    var r = new Function(keys, F[name]||DEF_F[name]).apply(null, vals);
+    var errEl = document.getElementById('fe_err_'+name);
+    if(errEl) errEl.textContent='';
+    return (r!=null&&!isNaN(r)) ? r : 0;
+  } catch(e) {
+    var errEl = document.getElementById('fe_err_'+name);
+    if(errEl) errEl.textContent = '⚠ '+e.message;
+    return 0;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CALCULATION
+// ═══════════════════════════════════════════════════════════════════
+// calcRow: shares passed in so bonus/right changes take effect immediately
+function calcRow(q, co, lb, bb, reserve, shares) {
+  var lr = (q.loanRate!=null) ? +q.loanRate : G.loanRate;
+  var br = (q.bondRate!=null) ? +q.bondRate : G.bondRate;
+  var mc = +(co.maintenance||0);
+  reserve = +(reserve||0);
+  shares  = +(shares||co.shares||1);
+
+  var NET_SPREAD = 3.5;
+  var reserveRate  = Math.max(0, lr - NET_SPREAD);
+  var reserveIncome = reserve > 0 ? reserve * (reserveRate / 100 / 4) : 0;
+  var totalRevenue  = +(q.revenue||0) + reserveIncome;
+
+  var fc = runF('fin_cost',   {loanBalance:lb, bondBalance:bb, loanRate:lr, bondRate:br});
+  var eb = runF('ebit',       {revenue:totalRevenue, opex:+(q.opex||0)});
+  var np = runF('net_profit', {ebit:eb, finCost:fc, maintenanceCost:mc, taxRate:G.tax});
+  var ep = runF('eps',        {netProfit:np, shares:shares});
+  var ro = runF('roe',        {netProfit:np, equity:co.equity});
+  var dp = runF('dps',        {netProfit:np, payoutRatio:co.payout, shares:shares});
+  return {quarter:q.quarter, revenue:+(q.revenue||0), opex:+(q.opex||0),
+    loanRate:lr, bondRate:br, loanBalance:lb, bondBalance:bb,
+    maintenanceCost:mc, finCost:fc, ebit:eb, netProfit:np,
+    eps:ep, roe:ro, dps:dp,
+    shares:shares,
+    cashDPS:+(q.cashDPS||0), bonusPct:+(q.bonusPct||0),
+    rightPct:+(q.rightPct||0), rightLoanRepay:+(q.rightLoanRepay||0),
+    reserveBalance:reserve, reserveRate:reserveRate, reserveIncome:reserveIncome,
+    totalRevenue:totalRevenue,
+    projected:!!q.projected, repairFlag:!!q.repairFlag,
+    inputCumulative:!!q.inputCumulative, cumulativeInput:q.cumulativeInput};
+}
+
+function calcAll(co) {
+  var lb = +(co.loan||0), bb = +(co.bond||0);
+  var paidUp  = +(co.shares||0) * 100;
+  var initRes = +(co.equity||0) - paidUp;
+  var reserve = initRes;
+  var shares  = +(co.shares||1); // tracks live share count (changes on bonus/right)
+  var out = [];
+
+  co.quarters.forEach(function(q) {
+    // ── STEP 1: Apply Bonus Share (start of quarter, before profit calc) ──
+    // Bonus % new shares issued from Reserve & Surplus — purely accounting, no cash
+    var bonusPct = +(q.bonusPct||0);
+    if(bonusPct > 0) {
+      var bonusShares = shares * (bonusPct / 100);
+      shares  += bonusShares;
+      reserve -= bonusShares * 100; // transfer from R&S to paid-up capital (face value Rs 100)
+      // reserve can go negative if not enough R&S — reflects actual accounting reality
+    }
+
+    // ── STEP 2: Apply Right Share (start of quarter) ──
+    // Cash comes in from shareholders at face value (Rs 100/share)
+    var rightPct      = +(q.rightPct||0);
+    var rightLoanRepay = +(q.rightLoanRepay||0);
+    if(rightPct > 0) {
+      var rightShares   = shares * (rightPct / 100);
+      var rightProceeds = rightShares * 100; // at face value
+      shares  += rightShares;
+      lb       = Math.max(0, lb - rightLoanRepay);           // repay loan from proceeds
+      reserve += Math.max(0, rightProceeds - rightLoanRepay); // remainder to reserve/capital
+    }
+
+    // ── STEP 3: Calculate this quarter's P&L with current share count ──
+    var r = calcRow(q, co, lb, bb, reserve, shares);
+    out.push(r);
+
+    var np = r.netProfit || 0;
+
+    // ── STEP 4: Corporate actions affect loan / reserve ──
+    // Cash DPS: total cash paid out = cashDPS × shares → added to loan balance
+    var cashDivTotal = +(q.cashDPS||0) * shares;
+    if(cashDivTotal > 0) lb += cashDivTotal;
+
+    // Bonus shares: already applied to share count in Step 1
+    // Accounting effect: bonusPct × shares × face value (Rs 100) deducted from reserve
+    // (This is already handled in Step 1 above — reserve -= bonusShares * 100)
+
+    // ── STEP 5: Update loan / reserve ──
+    // Full net profit reduces loan (or accumulates in reserve if loan=0)
+    if(lb > 0) {
+      if(np >= lb) {
+        reserve += (np - lb);
+        lb = 0;
+      } else {
+        lb -= np;
+        if(lb < 0) lb = 0;
+      }
+    } else {
+      reserve += np;
+    }
+    // Store closing reserve back into the row so table shows updated value
+    out[out.length-1].reserveBalance = reserve;
+  });
+  return out;
+}
+
+function calcValuation(co) {
+  var rows=calcAll(co);
+  // Always use ACTUAL quarters only for valuation metrics — not projections
+  var actuals=rows.filter(function(r){return !r.projected;});
+  var base=actuals.length ? actuals : rows; // fallback if no actuals
+  var last4=base.slice(-4);
+  var annEPS=last4.reduce(function(s,r){return s+(r.eps||0);},0);
+  var bvps=co.equity/(+(co.shares)||1);
+  var lastActual=base[base.length-1]||{};
+  var lastDPS=lastActual.dps||0;
+  var nextQ=rows.filter(function(r){return r.projected;})[0]||null; // first projected quarter
+  var graham=runF('graham',{annualEPS:annEPS,bvps:bvps});
+  var ddm=runF('ddm',{dps:lastDPS,discountRate:G.discount,growthRate:G.growth});
+  return {rows:rows, actuals:actuals, lastActual:lastActual, nextQ:nextQ,
+    annEPS:annEPS, bvps:bvps, lastDPS:lastDPS,
+    graham:graham, ddm:ddm,
+    pe:annEPS>0?co.cmp/annEPS:0, pb:bvps>0?co.cmp/bvps:0};
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PROJECTIONS
+// ═══════════════════════════════════════════════════════════════════
+function addProjections(co) {
+  var nEl=document.getElementById('proj_n');
+  var n = nEl ? (+nEl.value||32) : 32;
+
+  var actuals = co.quarters.filter(function(q){return !q.projected;});
+  if(!actuals.length) return;
+  co.quarters = actuals; // strip old projections
+
+  var normals = actuals.filter(function(q){return !q.repairFlag;});
+  var last    = actuals[actuals.length-1];
+  var lastYR  = parseQY(last.quarter)[1];
+
+  // ── Derive implied annual revenue base ──
+  // RULE: Pool all non-repair quarters from the LATEST fiscal year available.
+  //   implied_annual = sum(revenue) / sum(seasonal_pct)
+  //   e.g. Q1+Q2 only: annual = (Q1rev+Q2rev) / (0.42+0.24)
+  //   When a full year is present (Q1-Q4), this equals the exact annual total.
+  //   When partial, it extrapolates correctly from whatever quarters exist.
+  //
+  // FALLBACK CHAIN (handles every future entry scenario):
+  //   1. Non-repair quarters in latest year  ← primary (most recent, cleanest)
+  //   2. All non-repair quarters             ← if latest year has only repair quarters
+  //   3. All actuals                         ← last resort if all are flagged repair
+  var latestYrNormals = normals.filter(function(q){ return parseQY(q.quarter)[1]===lastYR; });
+  var poolQ = latestYrNormals.length ? latestYrNormals
+            : normals.length         ? normals
+            : actuals.slice(-1);
+
+  var totalRev=0, totalPct=0, totalOpex=0;
+  poolQ.forEach(function(q){
+    var sp = SEASONAL[qOf(q.quarter)] || 0.25;
+    totalRev  += +(q.revenue||0);
+    totalOpex += +(q.opex||0);
+    totalPct  += sp;
+  });
+  var bann     = totalPct > 0 ? totalRev  / totalPct : totalRev;
+  var baseOpex = totalPct > 0 ? totalOpex / totalPct : totalOpex;
+
+  // ── Determine YoY growth rate ──
+  // Anchor quarter = last non-repair quarter for same-Q comparison.
+  // Cross-year YoY: compare implied annual of latest year vs prior year
+  // using the same pooling formula — so growth is always apples-to-apples.
+  var base = normals.length ? normals[normals.length-1] : actuals[actuals.length-1];
+  var bqn  = qOf(base.quarter);
+
+  // ── PPA tariff escalation: 3% per year for 8 years from COD, then flat ──
+  // Nepal NEA standard: simple 3% annual escalation for first 8 years from COD.
+  // co.cod = Nepali fiscal year of Commercial Operation Date (e.g. 2074)
+  // Years elapsed = lastYR - co.cod  (Nepali BS fiscal year)
+  // escalationYearsUsed = years elapsed up to COD entry
+  var cod = +(co.cod||0);
+  var PPA_RATE  = 0.03; // 3% per year
+  var PPA_YEARS = 8;    // first 8 years from COD
+
+  // Project quarter by quarter; growth rate is determined per fiscal year
+  var pQY = parseQY(last.quarter), qn=pQY[0], yr=pQY[1];
+  var annRev  = bann;
+  var annOpex = baseOpex;
+  for(var i=0;i<n;i++){
+    var nxt=nextQY(qn,yr); qn=nxt[0]; yr=nxt[1];
+    // At each new fiscal year boundary, compute that year's growth
+    if(qn===1){
+      var growth;
+      if(cod > 0) {
+        // How many full years have elapsed since COD at the START of this new year
+        var yearsFromCOD = yr - cod; // yr is the new year just starting
+        if(yearsFromCOD > 0 && yearsFromCOD <= PPA_YEARS) {
+          growth = PPA_RATE; // still within 8-year escalation window
+        } else {
+          growth = 0; // flat — escalation period exhausted
+        }
+      } else {
+        // No COD entered — use 0% (flat) so user knows to enter COD
+        growth = 0;
+      }
+      annRev  = annRev  * (1 + growth);
+      annOpex = annOpex * (1 + growth * 0.8); // opex grows slower (fixed O&M mostly)
+    }
+    // Inherit last actual quarter's rates (not global defaults)
+    var lastActQ=actuals[actuals.length-1];
+    var inheritLR=lastActQ?+(lastActQ.loanRate||G.loanRate):G.loanRate;
+    var inheritBR=lastActQ?+(lastActQ.bondRate||G.bondRate):G.bondRate;
+    co.quarters.push({
+      quarter:'Q'+qn+' '+yr,
+      revenue:Math.round(annRev  * SEASONAL[qn]),
+      opex:   Math.round(annOpex * SEASONAL[qn]),
+      loanRate:inheritLR, bondRate:inheritBR,
+      projected:true
+    });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// COMPANY BAR — pure DOM, addEventListener, closure capture
+// THIS IS THE ONLY WAY TO RELIABLY DO THIS
+// ═══════════════════════════════════════════════════════════════════
+function buildCoBar() {
+  var bar = document.getElementById('cobar');
+  if(!bar) return;
+  clr(bar);
+
+  // Active company badge
+  var activeTicker = activeCo[activePage] || (companies.length ? companies[0].ticker : null);
+  var activeLbl = document.createElement('span');
+  activeLbl.className = 'cobar-label';
+  activeLbl.textContent = 'Company:';
+  bar.appendChild(activeLbl);
+
+  if(activeTicker) {
+    var badge = document.createElement('span');
+    badge.className = 'cobar-active';
+    badge.textContent = activeTicker;
+    bar.appendChild(badge);
+  }
+
+  // Search input
+  var srch = document.createElement('input');
+  srch.type = 'text';
+  srch.className = 'cobar-search';
+  srch.placeholder = 'Search ticker...';
+  srch.autocomplete = 'off';
+  bar.appendChild(srch);
+
+  // Company count
+  var cnt = document.createElement('span');
+  cnt.className = 'cobar-count';
+  cnt.textContent = companies.length + ' companies';
+  bar.appendChild(cnt);
+
+  // + Add Company button
+  var addBtn = document.createElement('button');
+  addBtn.textContent = '+ Add';
+  addBtn.style.cssText = 'font-family:monospace;font-size:11px;padding:5px 12px;border-radius:20px;border:1px dashed #444;cursor:pointer;background:transparent;color:#666;white-space:nowrap';
+  addBtn.addEventListener('click', openAddModal);
+  bar.appendChild(addBtn);
+
+  // Dropdown
+  var dd = document.createElement('div');
+  dd.className = 'cobar-dropdown';
+  dd.id = 'cobar-dd';
+  bar.appendChild(dd);
+
+  function buildDropdown(filter) {
+    clr(dd);
+    var q = (filter||'').trim().toUpperCase();
+    var filtered = companies.filter(function(co){
+      return !q || co.ticker.indexOf(q) >= 0 || (co.name||'').toUpperCase().indexOf(q) >= 0;
+    });
+    if(!filtered.length) {
+      var none = document.createElement('div');
+      none.style.cssText = 'font-family:monospace;font-size:10px;color:#555;padding:10px 24px';
+      none.textContent = 'No companies found';
+      dd.appendChild(none);
+      return;
+    }
+    filtered.forEach(function(co) {
+      var item = document.createElement('div');
+      item.className = 'cobar-drop-item' + (co.ticker === activeTicker ? ' active' : '');
+      item.innerHTML = '<span class="cobar-drop-ticker">'+co.ticker+'</span>' +
+        '<span class="cobar-drop-name">'+(co.name||'').slice(0,22)+'</span>' +
+        '<span class="cobar-drop-mw">'+(co.mw||'')+'MW</span>';
+      (function(ticker){
+        item.addEventListener('click', function(){
+          Object.keys(activeCo).forEach(function(p){ activeCo[p] = ticker; });
+          dd.classList.remove('open');
+          srch.value = '';
+          buildCoBar();
+          renderAll();
+        });
+      }(co.ticker));
+      dd.appendChild(item);
+    });
+  }
+
+  srch.addEventListener('focus', function(){
+    buildDropdown('');
+    dd.classList.add('open');
+  });
+  srch.addEventListener('input', function(){
+    buildDropdown(this.value);
+    dd.classList.add('open');
+  });
+
+  // Close dropdown when clicking outside
+  document.addEventListener('click', function closeDD(e){
+    if(!bar.contains(e.target)){
+      dd.classList.remove('open');
+      srch.value = '';
+      document.removeEventListener('click', closeDD);
+    }
+  });
+}
+
+
+// ═══════════════════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════════════════
+function killChart(id){ if(chartObjs[id]){ chartObjs[id].destroy(); delete chartObjs[id]; } }
+function chartCfg(){
+  return {responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#8a8a7a',font:{family:'monospace',size:10}}}},
+    scales:{x:{grid:{color:'rgba(0,0,0,.05)'},ticks:{color:'#8a8a7a',font:{family:'monospace',size:10}}},
+            y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{color:'#8a8a7a',font:{family:'monospace',size:10}}}}};
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER: DASHBOARD
+// ═══════════════════════════════════════════════════════════════════
+function renderDash() {
+  buildCoBar();
+  var el = document.getElementById('dash-content');
+  clr(el);
+
+  if(!companies.length){
+    el.innerHTML = '<div style="padding:48px;text-align:center;font-family:monospace;color:#8a8a7a">No companies yet — click "+ Add Company" to begin.</div>';
+    return;
+  }
+  if(!activeCo.dashboard) activeCo.dashboard = companies[0].ticker;
+  var co = companies.find(function(c){return c.ticker===activeCo.dashboard;});
+  if(!co){ activeCo.dashboard=companies[0].ticker; co=companies[0]; }
+
+  // ══ SECTOR OVERVIEW TABLE — all companies ══
+  var secPanel = document.createElement('div');
+  secPanel.className = 'panel';
+  secPanel.style.marginBottom = '18px';
+  var secTitle = document.createElement('div'); secTitle.className='ptitle';
+  secTitle.innerHTML = 'Sector Overview <span style="font-weight:400;color:var(--ink3)">— click a row to switch company · click column header to sort</span>';
+  secPanel.appendChild(secTitle);
+
+  // Build data for all companies
+  var secData = companies.map(function(c){
+    var cv = calcValuation(c);
+    var la = cv.lastActual || {};
+    // YoY%: average EPS growth across two forward transitions
+    // ( (EPS2-EPS1)/|EPS1| + (EPS3-EPS2)/|EPS2| ) / 2 × 100
+    // Computed after eps1/2/3 are known — placeholder here, set below
+    var yoy = null;
+    // Next projected quarter
+    var nq = cv.nextQ;
+
+    // ── Annualised EPS per fiscal year ──
+    // EPS1 = this fiscal year (latest actual year): sum all 4 quarters (actual + proj fill-ins)
+    // EPS2 = next fiscal year:  sum all 4 projected quarters
+    // EPS3 = year after EPS2:   sum all 4 projected quarters
+    var lastYR = la.quarter ? parseQY(la.quarter)[1] : null;
+
+    function annEPSforYear(yr) {
+      if(yr === null) return null;
+      var total = 0, count = 0;
+      // Collect actual rows for this year first
+      var found = {};
+      cv.actuals.forEach(function(r){
+        var p = parseQY(r.quarter);
+        if(p[1] === yr){ found[p[0]] = r.eps||0; count++; }
+      });
+      // Fill missing quarters from projections
+      cv.rows.filter(function(r){ return r.projected; }).forEach(function(r){
+        var p = parseQY(r.quarter);
+        if(p[1] === yr && !found[p[0]]){ found[p[0]] = r.eps||0; count++; }
+      });
+      if(count === 0) return null;
+      Object.keys(found).forEach(function(k){ total += found[k]; });
+      return total;
+    }
+
+    var eps1 = annEPSforYear(lastYR);
+    var eps2 = annEPSforYear(lastYR !== null ? lastYR + 1 : null);
+    var eps3 = annEPSforYear(lastYR !== null ? lastYR + 2 : null);
+    var eps1Q = lastYR ? ''+lastYR : '—';
+    var eps2Q = lastYR ? ''+(lastYR+1) : null;
+    var eps3Q = lastYR ? ''+(lastYR+2) : null;
+
+    // ── Annualised ROE per fiscal year ──
+    // ROE = (sum of 4 quarters net profit) / equity × 100
+    function annROEforYear(yr) {
+      if(yr === null || !c.equity) return null;
+      var found = {}, count = 0;
+      cv.actuals.forEach(function(r){
+        var p = parseQY(r.quarter);
+        if(p[1] === yr){ found[p[0]] = r.netProfit||0; count++; }
+      });
+      cv.rows.filter(function(r){ return r.projected; }).forEach(function(r){
+        var p = parseQY(r.quarter);
+        if(p[1] === yr && !found[p[0]]){ found[p[0]] = r.netProfit||0; count++; }
+      });
+      if(count === 0) return null;
+      var totalNP = 0;
+      Object.keys(found).forEach(function(k){ totalNP += found[k]; });
+      return (totalNP / +(c.equity)) * 100;
+    }
+
+    var roe1 = annROEforYear(lastYR);
+    var roe2 = annROEforYear(lastYR !== null ? lastYR + 1 : null);
+    var roe3 = annROEforYear(lastYR !== null ? lastYR + 2 : null);
+
+    // ── YoY%: averaged EPS growth across EPS1→EPS2 and EPS2→EPS3 ──
+    (function(){
+      var g1 = null, g2 = null;
+      if(eps1 !== null && eps2 !== null && eps1 !== 0)
+        g1 = (eps2 - eps1) / Math.abs(eps1) * 100;
+      if(eps2 !== null && eps3 !== null && eps2 !== 0)
+        g2 = (eps3 - eps2) / Math.abs(eps2) * 100;
+      if(g1 !== null && g2 !== null) yoy = (g1 + g2) / 2;
+      else if(g1 !== null)           yoy = g1;
+      else if(g2 !== null)           yoy = g2;
+    })();
+    return {
+      co:c, v:cv, la:la, yoy:yoy, nq:nq,
+      sym:c.ticker, fiscal:la.quarter||'—',
+      epsRep:cv.annEPS, roeRep:(la.roe||0),
+      yoyGrowth:yoy,
+      marginNP: la.revenue>0 ? ((la.netProfit||0)/la.revenue*100) : 0,
+      bookVal: cv.bvps,
+      epsTTM: cv.annEPS,
+      marketCap: (+(c.shares||0)) * (+(c.cmp||0)),
+      perMW: c.mw > 0 ? (+(c.shares||0) * +(c.cmp||0)) / +(c.mw) : null,
+      eps1:eps1, eps1Q:eps1Q,
+      eps2:eps2, eps2Q:eps2Q,
+      eps3:eps3, eps3Q:eps3Q,
+      roe1:roe1, roe2:roe2, roe3:roe3,
+      roeTTM: (la.roe||0),
+      pe: cv.pe, pb: cv.pb,
+      peerScore: null,  // computed in buildSecTable after indAvg is known
+      floatShares: (+(c.shares||0)) * (1 - (+(c.promoter||0))/100),
+      graham: cv.graham, ddm: cv.ddm,
+      // Graham6: uses 6-year average EPS (Graham's original intent)
+      // Years = lastYR through lastYR+5 — mix of actuals + projections
+      // Becomes more meaningful as more actual years are entered
+      graham6: (function(){
+        if(!lastYR) return null;
+        var eps6 = [];
+        for(var yr6=lastYR; yr6<=lastYR+5; yr6++){
+          var e = annEPSforYear(yr6);
+          if(e !== null) eps6.push(e);
+        }
+        if(!eps6.length) return null;
+        var avgEPS = eps6.reduce(function(s,v){return s+v;},0) / eps6.length;
+        var bvps6  = cv.bvps;
+        if(bvps6 <= 0) return null;
+        // EPS=1 floor when avg is negative — BV floor mode
+        var useEPS = avgEPS <= 0 ? 1 : avgEPS;
+        return Math.sqrt(22.5 * useEPS * bvps6);
+      })(),
+      // Flag: true when Graham/Graham6 used EPS=1 BV floor (EPS was negative)
+      grahamBVFloor:  cv.annEPS <= 0 && cv.bvps > 0,
+      graham6BVFloor: (function(){
+        if(!lastYR) return false;
+        var eps6 = [];
+        for(var yr6=lastYR; yr6<=lastYR+5; yr6++){
+          var e = annEPSforYear(yr6);
+          if(e !== null) eps6.push(e);
+        }
+        if(!eps6.length) return false;
+        var avgEPS = eps6.reduce(function(s,v){return s+v;},0) / eps6.length;
+        return avgEPS <= 0;
+      })(),
+      ltp: c.cmp,
+      loan: c.loan||0,
+      maint: c.maintenance||0,
+      upside: cv.graham>0 ? ((cv.graham-c.cmp)/c.cmp*100) : null,
+      // EPS Yield Fair Value — anchored to NRB rate (absolute valuation)
+      // FV = EPS / NRB_rate  → price at which earnings yield = risk-free rate
+      // Risk Premium = earnings yield - NRB rate (positive = beats bank deposit)
+      epsYieldFV: (cv.annEPS && cv.annEPS > 0 && G.nrb > 0)
+        ? cv.annEPS / (G.nrb / 100) : null,
+      earningsYield: (cv.annEPS && cv.annEPS > 0 && c.cmp > 0)
+        ? (cv.annEPS / c.cmp) * 100 : null,
+      // ── ICR / Loan payoff / Dividend Yield inputs ──
+      // Annualise using seasonal weights: sum(EBIT) / sum(weights)
+      // Weights are fractions (0.42+0.24+0.13+0.21=1.0) so no ×100 needed
+      // e.g. Q1+Q2 only: annEBIT = (Q1_EBIT+Q2_EBIT) / (0.42+0.24)
+      annEBIT:    (function(){
+        var r=cv.actuals; if(!r.length) return null;
+        var sumE=0, sumW=0;
+        r.forEach(function(x){ var q=parseQY(x.quarter)[0]; var w=SEASONAL[q]||0.25; sumE+=(x.ebit||0); sumW+=w; });
+        return sumW>0 ? sumE/sumW : null;
+      })(),
+      annFinCost: (function(){
+        var r=cv.actuals; if(!r.length) return null;
+        var sumF=0, sumW=0;
+        r.forEach(function(x){ var q=parseQY(x.quarter)[0]; var w=SEASONAL[q]||0.25; sumF+=(x.finCost||0); sumW+=w; });
+        return sumW>0 ? sumF/sumW : null;
+      })(),
+      annNetProfit:(function(){
+        var r=cv.actuals; if(!r.length) return null;
+        var sumN=0, sumW=0;
+        r.forEach(function(x){ var q=parseQY(x.quarter)[0]; var w=SEASONAL[q]||0.25; sumN+=(x.netProfit||0); sumW+=w; });
+        return sumW>0 ? sumN/sumW : null;
+      })(),
+      annCashDPS: (function(){
+        var r=cv.actuals; if(!r.length) return null;
+        var sumD=0, sumW=0;
+        r.forEach(function(x){ var q=parseQY(x.quarter)[0]; var w=SEASONAL[q]||0.25; sumD+=(x.cashDPS||0); sumW+=w; });
+        return sumW>0 ? sumD/sumW : null;
+      })(),
+      payout: +(c.payout||0),
+      shares: +(c.shares||1)
+    };
+  });
+
+  // ── Compute total pool market cap and each company's share ──
+  var totalPool = secData.reduce(function(s,d){ return s + (d.marketCap||0); }, 0);
+  secData.forEach(function(d){
+    d.poolPct = totalPool > 0 ? (d.marketCap / totalPool) * 100 : null;
+  });
+
+  // Sort state
+  var secSort = {col:'sym', dir:1};
+
+  var cols = [
+    {k:'sym',       lbl:'Symbol', sub:'',           fmt:function(d){
+      var mk = d.co.mark||0;
+      var dot = mk===1 ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#FFD700;margin-left:4px;vertical-align:middle;box-shadow:0 0 4px #FFD700"></span>'
+               : mk===2 ? '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#4CAF50;margin-left:4px;vertical-align:middle;box-shadow:0 0 4px #4CAF50"></span>'
+               : '';
+      return '<span class="sym">'+d.sym+'</span>'+dot+'<br><span style="font-size:9px;color:var(--ink3);font-weight:400">'+d.co.name.slice(0,18)+'</span>';
+    }, num:false},
+    {k:'fiscal',    lbl:'Latest Q', sub:'',   fmt:function(d){ return '<span style="font-size:10px">'+d.fiscal+'</span>'; }, num:false},
+    {k:'perMW',     lbl:'Per MW', sub:'', fmt:function(d){
+      if(d.perMW===null) return '<span class="neu">—</span>';
+      return '<span style="font-weight:700;color:var(--ink)">'+fL(d.perMW)+'</span><br><span style="font-size:8px;color:var(--ink3)">'+d.co.mw+'MW</span>';
+    }, num:true},
+    {k:'poolPct',   lbl:'Pool%', sub:'', fmt:function(d){
+      if(d.poolPct==null) return '<span class="neu">—</span>';
+      var mc = d.marketCap||0;
+      var cls = d.poolPct < 5 ? 'dn' : d.poolPct < 15 ? 'neu' : 'up';
+      return '<span class="'+cls+'" style="font-weight:700">'+f2(d.poolPct)+'%</span>'+
+             '<br><span style="font-size:8px;color:var(--ink3)">'+fL(mc)+'</span>';
+    }, num:true},
+    {k:'eps1',      lbl:'EPS₁', sub:'', fmt:function(d){
+      if(d.eps1===null) return '<span class="neu">—</span>';
+      return '<span class="'+(d.eps1>0?'up':'dn')+'">'+f2(d.eps1)+'</span><br><span style="font-size:8px;color:var(--ink3)">'+d.eps1Q+'</span>';
+    }, num:true},
+    {k:'eps2',      lbl:'EPS₂', sub:'', fmt:function(d){
+      if(d.eps2===null) return '<span class="neu">—</span>';
+      return '<span style="color:var(--river)">'+f2(d.eps2)+'</span><br><span style="font-size:8px;color:var(--ink3)">'+d.eps2Q+'</span>';
+    }, num:true},
+    {k:'eps3',      lbl:'EPS₃', sub:'',    fmt:function(d){
+      if(d.eps3===null) return '<span class="neu">—</span>';
+      return '<span style="color:var(--river2)">'+f2(d.eps3)+'</span><br><span style="font-size:8px;color:var(--ink3)">'+d.eps3Q+'</span>';
+    }, num:true},
+    {k:'roe1',      lbl:'ROE₁', sub:'', fmt:function(d){
+      if(d.roe1===null) return '<span class="neu">—</span>';
+      return '<span class="'+(d.roe1>15?'up':d.roe1>0?'neu':'dn')+'">'+f2(d.roe1)+'%</span><br><span style="font-size:8px;color:var(--ink3)">'+d.eps1Q+'</span>';
+    }, num:true},
+    {k:'roe2',      lbl:'ROE₂', sub:'', fmt:function(d){
+      if(d.roe2===null) return '<span class="neu">—</span>';
+      return '<span style="color:var(--river)">'+f2(d.roe2)+'%</span><br><span style="font-size:8px;color:var(--ink3)">'+(d.eps2Q||'')+'</span>';
+    }, num:true},
+    {k:'roe3',      lbl:'ROE₃', sub:'',    fmt:function(d){
+      if(d.roe3===null) return '<span class="neu">—</span>';
+      return '<span style="color:var(--river2)">'+f2(d.roe3)+'%</span><br><span style="font-size:8px;color:var(--ink3)">'+(d.eps3Q||'')+'</span>';
+    }, num:true},
+    {k:'yoyGrowth', lbl:'YoY%', sub:'',    fmt:function(d){
+      if(d.yoyGrowth==null) return '<span class="neu">—</span>';
+      var cls=d.yoyGrowth>=0?'yoy-up':'yoy-dn';
+      return '<span class="'+cls+'">'+(d.yoyGrowth>=0?'+':'')+f2(d.yoyGrowth)+'%'+(d.yoyGrowth>=0?' ▲':' ▼')+'</span>'+
+             '<br><span style="font-size:8px;color:var(--ink3)">EPS avg</span>';
+    }, num:true},
+    {k:'marginNP',  lbl:'Margin%', sub:'', fmt:function(d){
+      return '<span class="'+(d.marginNP>20?'up':d.marginNP>0?'neu':'dn')+'">'+f2(d.marginNP)+'%</span>';
+    }, num:true},
+    {k:'bookVal',   lbl:'BVPS', sub:'',  fmt:function(d){ return f2(d.bookVal); }, num:true},
+    {k:'pe',        lbl:'P/E', sub:'',         fmt:function(d){
+      return d.pe>0?'<span class="'+(d.pe<15?'up':d.pe<25?'neu':'dn')+'">'+f2(d.pe)+'x</span>':'<span class="neu">—</span>';
+    }, num:true},
+    {k:'pb',        lbl:'P/B', sub:'',            fmt:function(d){ return f2(d.pb)+'x'; }, num:true},
+    {k:'graham6', lbl:'Graham6', sub:'', fmt:function(d){
+      if(!d.graham6 || d.graham6<=0) return '<span class="neu">—</span>';
+      var up  = d.graham6 > d.ltp;
+      var bvf = d.graham6BVFloor;
+      var sub = bvf
+        ? '<br><span style="font-size:8px;color:#e8a020" title="EPS negative — using EPS=1 book value floor">📖 BV floor</span>'
+        : '<br><span style="font-size:8px;color:var(--ink3)">6yr avg</span>';
+      return '<span class="'+(up?'up':'dn')+'" style="font-size:10px">'+f2(d.graham6)+'</span>'+sub;
+    }, num:true},
+    {k:'graham',    lbl:'Graham', sub:'',  fmt:function(d){
+      if(!d.graham || d.graham<=0) return '<span class="neu">—</span>';
+      var up  = d.graham > d.ltp;
+      var bvf = d.grahamBVFloor;
+      var sub = bvf
+        ? '<br><span style="font-size:8px;color:#e8a020" title="EPS negative — using EPS=1 book value floor">📖 BV floor</span>'
+        : '';
+      return '<span class="'+(up?'up':'dn')+'">'+f2(d.graham)+'</span>'+sub;
+    }, num:true},
+    {k:'upside',    lbl:'Upside%', sub:'', fmt:function(d){
+      if(d.upside==null) return '<span class="neu">—</span>';
+      var cls=d.upside>=0?'yoy-up':'yoy-dn';
+      return '<span class="'+cls+'">'+(d.upside>=0?'+':'')+f2(d.upside)+'%</span>';
+    }, num:true},
+    {k:'indFV', lbl:'Ind FV', sub:'', fmt:function(d){
+      if(d.indFV==null) return '<span class="neu">—</span>';
+      var diff = d.indFVDiff;
+      // Always shown in neutral ink — this is sector mispricing indicator, not a target
+      var diffStr = diff != null
+        ? '<br><span style="font-size:8px;color:var(--ink3)">'+(diff>=0?'+':'')+f2(diff)+'%</span>'
+        : '';
+      return '<span style="font-weight:700;color:var(--ink)">'+Math.round(d.indFV)+'</span>'+diffStr;
+    }, num:true},
+    {k:'epsYieldFV', lbl:'EPS FV', sub:'', fmt:function(d){
+      if(d.epsYieldFV==null) return '<span class="neu">—</span>';
+      var fv   = d.epsYieldFV;
+      var cmp  = d.ltp || 0;
+      var ey   = d.earningsYield;
+      // Colour: green if CMP < FV (undervalued vs NRB), red if CMP > FV
+      var valCls = cmp > 0 && fv > cmp ? 'up' : 'dn';
+      // Earnings Yield sub-label — plain number, user compares to their benchmark
+      var eyStr = ey != null
+        ? '<br><span style="font-size:8px;color:var(--ink3)">'+f2(ey)+'% EY</span>'
+        : '';
+      return '<span class="'+valCls+'" style="font-weight:700">'+f2(fv)+'</span>'+eyStr;
+    }, num:true},
+    {k:'ltp',       lbl:'LTP', sub:'',   fmt:function(d){
+      var dyStr = '';
+      if(d.annCashDPS != null && d.annCashDPS > 0 && d.ltp > 0){
+        var dy = (d.annCashDPS / d.ltp) * 100;
+        dyStr = '<br><span style="font-size:8px;color:var(--mtn)">'+f2(dy)+'% DY</span>';
+      } else {
+        dyStr = '<br><span style="font-size:8px;color:var(--ink3)">— DY</span>';
+      }
+      return '<strong style="font-size:13px">'+d.ltp+'</strong>'+dyStr;
+    }, num:true},
+    {k:'peerScore', lbl:'PeerRank', sub:'', fmt:function(d){
+      if(d.peerScore==null) return '<span class="neu">—</span>';
+      // Colour: top 25% = green, bottom 25% = red, middle = neutral
+      var total = d.peerTotal || 1;
+      var rank  = d.peerRank  || total;
+      var pct   = rank / total;
+      var scCls = pct <= 0.25 ? 'up' : pct >= 0.75 ? 'dn' : 'neu';
+      var scoreTxt = f2(d.peerScore);
+      var rankTxt  = '#'+rank+'/'+total;
+      return '<span class="'+scCls+'" style="font-weight:700">'+scoreTxt+'</span>'+
+             '<br><span style="font-size:8px;color:var(--ink3)">'+rankTxt+'</span>';
+    }, num:true},
+    {k:'icr', lbl:'ICR', sub:'', fmt:function(d){
+      if(d.annFinCost==null||d.annFinCost<=0) return '<span class="neu">—</span>';
+      var icr = d.annEBIT / d.annFinCost;
+      var bg,fg;
+      if(icr < 1)      { bg='#000000'; fg='#ffffff'; }
+      else if(icr < 2) { bg='#dc143c'; fg='#ffffff'; }
+      else if(icr < 4) { bg='#ccaa00'; fg='#000000'; }
+      else             { bg='#228b22'; fg='#ffffff'; }
+      return '<span style="background:'+bg+';color:'+fg+';padding:2px 5px;border-radius:3px;font-weight:700;font-size:10px">'+
+             f2(icr)+'x</span>';
+    }, num:true},
+    {k:'loan',      lbl:'Loan Bal', sub:'', fmt:function(d){
+      // Loan payoff: full net profit reduces loan each quarter
+      var dfStr = '';
+      if(d.loan > 0 && d.annNetProfit != null && d.annNetProfit > 0){
+        var yrs = d.loan / d.annNetProfit;
+        dfStr = '<br><span style="font-size:8px;color:var(--ink3)">'+f2(yrs)+' DF</span>';
+      } else if(d.loan <= 0){
+        dfStr = '<br><span style="font-size:8px;color:var(--mtn)">Debt Free ✓</span>';
+      }
+      return '<span class="'+(d.loan<=0?'up':'dn')+'">'+fL(d.loan)+(d.loan<=0?' ✓':'')+'</span>'+dfStr;
+    }, num:true},
+    {k:'maint',     lbl:'Maint/Q', sub:'', fmt:function(d){
+      return '<span class="neu">'+fL(d.maint)+'</span>';
+    }, num:true},
+  ];
+
+  var secWrap = document.createElement('div'); secWrap.className='tbl-wrap sec-tbl-wrap';
+  var secTbl  = document.createElement('table'); secTbl.className='sec-tbl';
+
+  function buildSecTable(){
+    clr(secTbl);
+    // Header
+    var thead=document.createElement('thead'), hr=document.createElement('tr');
+    // # row number header cell
+    var thNum=document.createElement('th');
+    thNum.textContent='#';
+    thNum.style.cssText='width:28px;min-width:28px;max-width:28px;cursor:default';
+    hr.appendChild(thNum);
+    cols.forEach(function(c){
+      var th=document.createElement('th');
+      var arrow=secSort.col===c.k?(secSort.dir===1?'▲':'▼'):'⇅';
+      th.innerHTML=c.lbl+'<span class="sort-arrow">'+arrow+'</span>'+(c.sub?'<span class="th-sub">'+c.sub+'</span>':'');
+      if(secSort.col===c.k) th.classList.add('sorted');
+      (function(ck,num){ th.addEventListener('click',function(){
+        if(secSort.col===ck) secSort.dir*=-1; else {secSort.col=ck; secSort.dir=num?-1:1;}
+        buildSecTable();
+      }); }(c.k, c.num));
+      hr.appendChild(th);
+    });
+    thead.appendChild(hr); secTbl.appendChild(thead);
+
+    // Sort data
+    var sorted=secData.slice().sort(function(a,b){
+      var av=a[secSort.col], bv=b[secSort.col];
+      if(av==null) return 1; if(bv==null) return -1;
+      if(typeof av==='string') return av.localeCompare(bv)*secSort.dir;
+      return (av-bv)*secSort.dir;
+    });
+
+    // ── Compute min/max for highlighted columns ──
+    var hlCols    = ['eps1','eps2','roe1','roe2','upside','epsYieldFV','graham6','peerScore']; // high=chartreuse, low=crimson
+    var hlColsInv = ['pe','pb'];                            // high=crimson, low=chartreuse
+    var hlStats = {};
+    hlCols.concat(hlColsInv).forEach(function(k){
+      // Exclude null, NaN, and zero (zero = no data, e.g. P/B when bvps=0)
+      var vals = secData.map(function(d){ return d[k]; })
+                        .filter(function(v){ return v!=null && !isNaN(v) && v!==0; });
+      if(vals.length < 2) { hlStats[k] = null; return; }
+      hlStats[k] = { max: Math.max.apply(null,vals), min: Math.min.apply(null,vals) };
+    });
+
+    // ── Compute industry averages (only numeric cols, exclude nulls) ──
+    var numKeys = cols.filter(function(c){ return c.num; }).map(function(c){ return c.k; });
+    var indAvg = {};
+    numKeys.forEach(function(k){
+      var vals = secData.map(function(d){ return d[k]; })
+                        .filter(function(v){ return v!=null && !isNaN(v) && v!==0; });
+      indAvg[k] = vals.length ? vals.reduce(function(s,v){ return s+v; },0)/vals.length : null;
+    });
+
+    // ── Industry Fair Value: price if company traded at IndAvg Upside% ──
+    // IndAvg Upside% = (IndAvg_Graham - IndAvg_CMP) / IndAvg_CMP × 100
+    // Ind FV = company_Graham / (1 + IndAvg_Upside%/100)
+    // Tells you: "what price would this company be at if the market
+    //  discounted it from Graham Number by the same % as the sector average?"
+    (function(){
+      var iaUpside = indAvg.upside; // IndAvg upside% (negative = sector trades below Graham)
+      secData.forEach(function(d){
+        if(d.graham && d.graham > 0 && iaUpside != null){
+          var denom = 1 + (iaUpside / 100);
+          if(denom > 0){
+            d.indFV     = d.graham / denom;
+            d.indFVDiff = (d.indFV - d.ltp) / d.ltp * 100;
+          } else {
+            d.indFV = null; d.indFVDiff = null;
+          }
+        } else {
+          d.indFV = null; d.indFVDiff = null;
+        }
+      });
+    })();
+
+    // ── PeerRank Score: weighted ratio vs industry average + Float Scarcity Premium ──
+    // Weights: EPS1(25%) ROE1(20%) YoY(15%) PE_inv(13%) PB_inv(11%) Float(16%)
+    // Score = relative quality rank — NOT a price target
+    // FloatFactor = (IndAvg_floatShares / company_floatShares) ^ 0.36
+    //   → smaller float than average → score > 1 → scarcity premium
+    //   → exponent 0.36 gives ~1.28× premium for half-average float (realistic Nepal market)
+    (function(){
+      var ia = indAvg;
+      // Capacity-weighted avg float shares for fair benchmark
+      var totalMW = secData.reduce(function(s,d){ return s+(d.co.mw||0); }, 0);
+      var wtAvgFloat = totalMW > 0
+        ? secData.reduce(function(s,d){ return s + (d.floatShares||0)*(d.co.mw||0); }, 0) / totalMW
+        : ia.floatShares;
+
+      secData.forEach(function(d){
+        var score = 0, wTotal = 0;
+        // addW: floor/cap are per-metric based on data analysis
+        // EPS/ROE/PE : floor=0.15x, cap=4x  (natural max ~3.6x, PE outliers >6x exist)
+        // PB         : floor=0.15x, no cap  (self-limits at 2.1x naturally)
+        // YoY        : floor=0.15x, cap=4x
+        function addW(val, avg, w, invert, floor, cap){
+          if(val==null||isNaN(val)||val===0||avg==null||isNaN(avg)||avg===0) return;
+          if(val < 0 || avg < 0) return; // skip negatives — distorts inverted ratios
+          var ratio = invert ? avg/val : val/avg;
+          ratio = Math.max(floor, cap ? Math.min(cap, ratio) : ratio);
+          score  += ratio * w;
+          wTotal += w;
+        }
+        addW(d.eps1,      ia.eps1,      0.25, false, 0.15, 4);
+        addW(d.roe1,      ia.roe1,      0.20, false, 0.15, 4);
+        addW(d.yoyGrowth, ia.yoyGrowth, 0.15, false, 0.15, 4);
+        addW(d.pe,        ia.pe,        0.13, true,  0.15, 4);  // cheaper PE = better
+        addW(d.pb,        ia.pb,        0.11, true,  0.15, null); // PB self-limits — no upper cap
+        // Float scarcity: floor=0.5x, cap=4x (KBSH at 4.2x is genuine micro-float outlier)
+        if(d.floatShares > 0 && wtAvgFloat > 0){
+          var floatRatio = Math.pow(wtAvgFloat / d.floatShares, 0.36);
+          floatRatio = Math.max(0.5, Math.min(4, floatRatio));
+          score  += floatRatio * 0.16;
+          wTotal += 0.16;
+        }
+        d.peerScore = wTotal >= 0.3 ? score / wTotal : null;
+      });
+
+      // Assign peer rank (1 = best score) — only among companies with valid scores
+      var ranked = secData.filter(function(d){ return d.peerScore != null; });
+      ranked.sort(function(a,b){ return b.peerScore - a.peerScore; });
+      ranked.forEach(function(d, i){ d.peerRank = i + 1; });
+      var peerTotal = ranked.length;
+      secData.forEach(function(d){ d.peerTotal = peerTotal; });
+    })();
+
+    // ── Build pinned INDAVG row (always first, never sorted) ──
+    function buildAvgRow() {
+      var tr = document.createElement('tr');
+      tr.style.cssText = 'background:#1a3a2a!important;border-bottom:2px solid #2a6a4a;position:sticky;top:33px;z-index:3';
+      // # cell for INDAVG row
+      var tdAvgNum=document.createElement('td');
+      tdAvgNum.textContent='—';
+      tdAvgNum.style.cssText='color:#4a9a6a;font-family:monospace;font-size:9px;padding:4px 3px;background:#1a3a2a;position:sticky;left:0;top:33px;z-index:5;text-align:center;width:28px;min-width:28px';
+      tr.appendChild(tdAvgNum);
+      cols.forEach(function(c){
+        var td = document.createElement('td');
+        td.style.cssText = 'color:#7fff00;font-weight:700;font-family:monospace;font-size:10px;padding:4px 5px;background:#1a3a2a';
+        if(c.k === 'sym') {
+          td.textContent = 'INDAVG';
+          td.style.cssText = 'color:#7fff00;font-weight:700;font-family:monospace;font-size:11px;letter-spacing:.5px;padding:4px 5px;background:#1a3a2a;position:sticky;left:27px;top:33px;z-index:5;border-right:2px solid #2a6a4a';
+        } else if(c.k === 'fiscal') {
+          td.textContent = secData.length + ' cos';
+          td.style.color = '#4a9a6a';
+        } else if(indAvg[c.k] != null) {
+          // Format same units as the column
+          var v = indAvg[c.k];
+          if(c.k==='perMW'||c.k==='marketCap')      td.textContent = fL(v);
+          else if(c.k==='poolPct')                   td.textContent = f2(v)+'%';
+          else if(c.k==='bookVal')                   td.textContent = f2(v);
+          else if(c.k==='pe'||c.k==='pb')            td.textContent = f2(v)+'x';
+          else if(c.k==='ltp'||c.k==='loan'||c.k==='maint') td.textContent = fL(v);
+          else if(c.k==='upside'||c.k==='yoyGrowth'||c.k==='marginNP'||
+                  c.k==='roeRep'||c.k==='roe1'||c.k==='roe2'||c.k==='roe3') td.textContent = f2(v)+'%';
+          else                                        td.textContent = f2(v);
+          td.style.textAlign = 'right';
+        } else {
+          td.textContent = '—';
+          td.style.color = '#4a9a6a';
+        }
+        tr.appendChild(td);
+      });
+      return tr;
+    }
+
+    var tbody=document.createElement('tbody');
+    tbody.appendChild(buildAvgRow()); // pinned avg row always first
+
+    sorted.forEach(function(d, rowIdx){
+      var tr=document.createElement('tr');
+      if(d.sym===activeCo.dashboard) tr.classList.add('active-row');
+      // Apply subtle row tint for marked companies
+      var mk = d.co.mark||0;
+      if(mk===1) tr.style.background='rgba(255,215,0,0.10)';      // gold tint
+      else if(mk===2) tr.style.background='rgba(76,175,80,0.10)'; // green tint
+      // # row number cell — prepend before symbol
+      var tdRowNum=document.createElement('td');
+      tdRowNum.textContent=rowIdx+1;
+      tdRowNum.style.cssText='position:sticky;left:0;z-index:2;text-align:center;font-size:9px;color:var(--ink3);padding:4px 3px;width:28px;min-width:28px;background:#f0f4f7';
+      tr.appendChild(tdRowNum);
+      cols.forEach(function(c){
+        var td=document.createElement('td');
+        td.innerHTML=c.fmt(d);
+        // Highlight highest/lowest
+        var hs = hlStats[c.k];
+        if(hs && d[c.k] != null) {
+          var isInv = hlColsInv.indexOf(c.k) >= 0;
+          var hlBg = null, hlFg = null;
+          if(d[c.k] === hs.max) {
+            hlBg = isInv ? '#dc143c' : '#7fff00';
+            hlFg = isInv ? '#ffffff' : '#000000';
+          } else if(d[c.k] === hs.min) {
+            hlBg = isInv ? '#7fff00' : '#dc143c';
+            hlFg = isInv ? '#000000' : '#ffffff';
+          }
+          if(hlBg) {
+            td.style.background = hlBg;
+            td.style.fontWeight  = '700';
+            td.style.color = hlFg;
+            var spans = td.querySelectorAll('span');
+            spans.forEach(function(s){ s.style.color = hlFg; });
+          }
+        }
+        tr.appendChild(td);
+      });
+      (function(ticker, coRef, rowTr){
+        // Tap first cell (symbol) → cycle mark; tap any other cell → switch company
+        var firstTd = rowTr.querySelector('td:nth-child(2)'); // symbol is now 2nd cell
+        if(firstTd){
+          firstTd.addEventListener('click', function(e){
+            e.stopPropagation();
+            var cur = coRef.mark||0;
+            coRef.mark = (cur+1) % 3; // 0→1(gold)→2(green)→0
+            persist();
+            buildSecTable(); // rebuild table to reflect new mark
+          });
+          firstTd.title = 'Tap to mark: Gold=Big win / Green=Fundamentally sound';
+          firstTd.style.cursor = 'pointer';
+        }
+        tr.addEventListener('click',function(){
+          activeCo.dashboard=ticker;
+          renderDash();
+        });
+      }(d.sym, d.co, tr));
+      tbody.appendChild(tr);
+    });
+    secTbl.appendChild(tbody);
+  }
+
+  buildSecTable();
+  secWrap.appendChild(secTbl); secPanel.appendChild(secWrap);
+
+  // ── Mark legend ──
+  var legend = document.createElement('div');
+  legend.style.cssText='display:flex;gap:16px;align-items:center;padding:6px 12px;font-family:monospace;font-size:10px;color:var(--ink3);letter-spacing:.5px';
+  legend.innerHTML='<span style="color:#aaa">TAP SYMBOL TO MARK:</span>'
+    +'<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#FFD700;margin-right:4px;vertical-align:middle"></span>GOLD = Big win / Calculated bet</span>'
+    +'<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#4CAF50;margin-right:4px;vertical-align:middle"></span>GREEN = Fundamentally sound / Undervalued</span>'
+    +'<span style="color:#aaa">TAP AGAIN TO CLEAR</span>';
+  secPanel.appendChild(legend);
+
+  el.appendChild(secPanel);
+  // ══ END SECTOR TABLE ══
+
+  addProjections(co);
+  var v = calcValuation(co);
+  var latest = v.lastActual;   // last ACTUAL quarter — never a projection
+  var nextQ  = v.nextQ;        // first projected quarter (for context)
+
+  // stat cards — all from actual data
+  var statsDiv = document.createElement('div');
+  statsDiv.className = 'g4';
+  [
+    {l:'Revenue (Latest Actual)', v:'NPR '+fL(latest.revenue||0), s:latest.quarter||'—', t:'river'},
+    {l:'Net Profit (Latest Actual)', v:'NPR '+fL(latest.netProfit||0), s:'After tax & maintenance', t:(latest.netProfit||0)>0?'mtn':'red'},
+    {l:'Annual EPS (Actual)', v:'NPR '+f2(v.annEPS), s:'Last 4 actual quarters', t:'gold'},
+    {l:'ROE % (Latest Actual)', v:f2(latest.roe||0)+'%', s:'Return on equity', t:(latest.roe||0)>15?'mtn':'river'},
+  ].forEach(function(d){
+    statsDiv.innerHTML += '<div class="sc '+d.t+'"><div class="sc-lbl">'+d.l+'</div><div class="sc-val">'+d.v+'</div><div class="sc-sub">'+d.s+'</div></div>';
+  });
+  el.appendChild(statsDiv);
+
+  // charts — full width each, stacked
+  var chart1Div = document.createElement('div');
+  chart1Div.className = 'panel';
+  chart1Div.innerHTML = '<div class="ptitle">Revenue & Net Profit — Actual vs Projected</div><div style="position:relative;height:200px"><canvas id="ch_main"></canvas></div>';
+  el.appendChild(chart1Div);
+
+  var chart2Div = document.createElement('div');
+  chart2Div.className = 'panel';
+  chart2Div.innerHTML = '<div class="ptitle">EPS by Quarter — Actual vs Projected</div><div style="position:relative;height:200px"><canvas id="ch_eps"></canvas></div>';
+  el.appendChild(chart2Div);
+
+  // val cards
+  var vDiv = document.createElement('div');
+  vDiv.className = 'g4';
+  var graham_up = v.graham>0 ? ((v.graham-co.cmp)/co.cmp*100).toFixed(1)+'%' : 'N/A';
+  var ddm_up    = v.ddm>0   ? ((v.ddm-co.cmp)/co.cmp*100).toFixed(1)+'%'    : 'N/A';
+  vDiv.innerHTML =
+    '<div class="sc '+(v.graham>co.cmp?'mtn':'red')+'"><div class="sc-lbl">Graham Number</div><div class="sc-val">NPR '+f2(v.graham)+'</div><div class="sc-sub">CMP '+co.cmp+' · Upside: '+graham_up+'</div></div>'+
+    '<div class="sc '+(v.ddm>co.cmp?'mtn':'red')+'"><div class="sc-lbl">DDM Fair Value</div><div class="sc-val">NPR '+f2(v.ddm)+'</div><div class="sc-sub">r='+G.discount+'% g='+G.growth+'% · Upside: '+ddm_up+'</div></div>'+
+    '<div class="sc river"><div class="sc-lbl">P/E Ratio</div><div class="sc-val">'+f2(v.pe)+'x</div><div class="sc-sub">CMP / Annual EPS</div></div>'+
+    '<div class="sc gold"><div class="sc-lbl">P/B Ratio</div><div class="sc-val">'+f2(v.pb)+'x</div><div class="sc-sub">CMP / BVPS '+f2(v.bvps)+'</div></div>';
+  el.appendChild(vDiv);
+
+  // summary table
+  var tPanel = document.createElement('div');
+  tPanel.className = 'panel';
+  tPanel.innerHTML = '<div class="ptitle">All Quarters Summary</div>';
+  var tWrap = document.createElement('div');
+  tWrap.className = 'tbl-wrap';
+  var tbl = document.createElement('table');
+  tbl.innerHTML = '<thead><tr><th>Quarter</th><th>Revenue</th><th>OPEX</th><th>Fin.Cost</th><th>Maintenance</th><th>EBIT</th><th>Net Profit</th><th>EPS</th><th>ROE%</th><th>Loan Bal.</th><th>Type</th></tr></thead>';
+  var tbody = document.createElement('tbody');
+  v.rows.forEach(function(r){
+    var tr = document.createElement('tr');
+    if(r.projected) tr.className='proj-row';
+    tr.innerHTML =
+      '<td>'+r.quarter+'</td>'+
+      '<td>'+fL(r.revenue)+'</td>'+
+      '<td>'+fL(r.opex)+'</td>'+
+      '<td class="dn">'+fL(r.finCost)+'</td>'+
+      '<td style="color:var(--red)">'+fL(r.maintenanceCost)+'</td>'+
+      '<td class="'+(r.ebit>=0?'up':'dn')+'">'+fL(r.ebit)+'</td>'+
+      '<td class="'+(r.netProfit>=0?'up':'dn')+'"><strong>'+fL(r.netProfit)+'</strong></td>'+
+      '<td style="color:var(--gold)">'+f2(r.eps)+'</td>'+
+      '<td class="'+((r.roe||0)>15?'up':(r.roe||0)>0?'warn':'dn')+'">'+f2(r.roe)+'%</td>'+
+      '<td style="color:var(--ink3)">'+fL(r.loanBalance)+'</td>'+
+      '<td>'+(r.projected?'<span style="font-family:monospace;font-size:8px;background:var(--riverlt);color:var(--river);padding:2px 6px;border-radius:2px">PROJ</span>':'<span style="font-size:9px;color:var(--ink3)">ACTUAL</span>')+'</td>';
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  tWrap.appendChild(tbl);
+  tPanel.appendChild(tWrap);
+  el.appendChild(tPanel);
+
+  setTimeout(function(){
+    var labels = v.rows.map(function(r){return r.quarter;});
+    killChart('ch_main'); killChart('ch_eps');
+    chartObjs['ch_main'] = new Chart(document.getElementById('ch_main'),{
+      type:'bar', data:{labels:labels, datasets:[
+        {label:'Revenue',    data:v.rows.map(function(r){return r.revenue;}),    backgroundColor:v.rows.map(function(r){return r.projected?'rgba(26,107,138,.3)':'rgba(26,107,138,.75)';}),borderRadius:3},
+        {label:'Net Profit', data:v.rows.map(function(r){return r.netProfit||0;}),backgroundColor:v.rows.map(function(r){return r.projected?'rgba(45,90,61,.3)':'rgba(45,90,61,.75)';}),   borderRadius:3}
+      ]}, options:chartCfg()
+    });
+    chartObjs['ch_eps'] = new Chart(document.getElementById('ch_eps'),{
+      type:'line', data:{labels:labels, datasets:[
+        {label:'EPS',data:v.rows.map(function(r){return r.eps||0;}),borderColor:'#c4830a',backgroundColor:'rgba(196,131,10,.08)',tension:.35,pointRadius:4,borderWidth:2}
+      ]}, options:chartCfg()
+    });
+  },50);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER: QUARTERLY DATA
+// ═══════════════════════════════════════════════════════════════════
+function renderQ() {
+  buildCoBar();
+  var content = document.getElementById('q-content');
+  clr(content);
+
+  if(!companies.length) return;
+  if(!activeCo.quarters) activeCo.quarters = companies[0].ticker;
+  var co = companies.find(function(c){return c.ticker===activeCo.quarters;});
+  if(!co){ activeCo.quarters=companies[0].ticker; co=companies[0]; }
+  var ci = companies.indexOf(co);
+
+  addProjections(co);
+  var rows = calcAll(co);
+
+  // cumulative revenues
+  var cumRevs = rows.map(function(r,ri){
+    var qn=parseQY(r.quarter)[0], yr=parseQY(r.quarter)[1];
+    return rows.filter(function(x){var p=parseQY(x.quarter);return p[1]===yr&&p[0]<=qn;})
+               .reduce(function(s,x){return s+(x.revenue||0);},0);
+  });
+
+  // ── Header row ──
+  var hdr = document.createElement('div');
+  hdr.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:14px';
+  var hdrLeft = document.createElement('div');
+  hdrLeft.innerHTML='<strong style="font-size:18px">'+co.ticker+'</strong> <span style="font-family:monospace;font-size:11px;color:var(--ink3)">'+co.name+' · '+(co.mw||'?')+'MW · '+fM(co.shares)+' shares</span>';
+  var hdrRight = document.createElement('div');
+  hdrRight.style.cssText='display:flex;gap:8px';
+  var addQBtn = document.createElement('button');
+  addQBtn.className='btn btn-out'; addQBtn.textContent='+ Quarter';
+  addQBtn.addEventListener('click',function(){addQRow(ci);});
+  var recalcBtn = document.createElement('button');
+  recalcBtn.className='btn btn-river'; recalcBtn.textContent='↻ Recalculate';
+  recalcBtn.addEventListener('click',renderQ);
+  hdrRight.appendChild(addQBtn); hdrRight.appendChild(recalcBtn);
+  hdr.appendChild(hdrLeft); hdr.appendChild(hdrRight);
+  content.appendChild(hdr);
+
+  // ── Company params panel ──
+  var pPanel = document.createElement('div');
+  pPanel.className='panel';
+  pPanel.innerHTML='<div class="ptitle">Company Parameters</div>';
+  var pGrid = document.createElement('div');
+  pGrid.style.cssText='display:grid;grid-template-columns:repeat(5,1fr);gap:8px 10px';
+  [
+    // Row 1 — Market / Identity
+    ['CMP (NPR)','cmp',co.cmp],
+    ['Capacity (MW)','mw',co.mw||0],
+    ['Total Shares','shares',co.shares],
+    ['Promoter %','promoter',co.promoter||0],
+    ['Payout %','payout',co.payout],
+    // Row 2 — Balance Sheet
+    ['Opening Loan','loan',co.loan],
+    ['Bond Balance','bond',co.bond],
+    ['Equity (NPR)','equity',co.equity],
+    ['Maintenance/Q','maintenance',co.maintenance||0],
+    ['COD Year (BS)','cod',co.cod||'']
+  ].forEach(function(d){
+    var lbl=d[0],key=d[1],val=d[2];
+    var div=document.createElement('div');
+    var label=document.createElement('div');
+    label.style.cssText='font-family:monospace;font-size:9px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px';
+    label.textContent=lbl;
+    var inp=document.createElement('input');
+    inp.type='number'; inp.className='ei'; inp.value=val;
+    inp.style.cssText='border:1px solid var(--bdr)';
+    // closure
+    (function(k){
+      inp.addEventListener('change',function(){
+        companies[ci][k]=+this.value;
+        persist();
+      });
+    }(key));
+    div.appendChild(label); div.appendChild(inp);
+    pGrid.appendChild(div);
+  });
+  pPanel.appendChild(pGrid);
+  // ── Reserve & Surplus derived row ──
+  var paidUpDisplay = +(co.shares||0) * 100;
+  var initResDisplay = +(co.equity||0) - paidUpDisplay;
+  var resInfoRow = document.createElement('div');
+  resInfoRow.style.cssText='display:flex;gap:24px;margin-top:10px;padding:8px 12px;background:#f5f0ff;border-radius:6px;border:1px solid #e0d8f5;flex-wrap:wrap;align-items:center';
+  var resItems = [
+    ['Face Value', 'NPR 100 (fixed)','#7b5ea7'],
+    ['Paid-up Capital', 'NPR '+fL(paidUpDisplay),'#7b5ea7'],
+    ['Opening Reserve & Surplus', 'NPR '+fL(initResDisplay), initResDisplay>=0?'var(--mtn)':'var(--red)'],
+  ];
+  resItems.forEach(function(ri){
+    var d=document.createElement('div');
+    d.innerHTML='<div style="font-family:monospace;font-size:8px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px">'+ri[0]+'</div>'+
+      '<div style="font-family:monospace;font-size:12px;font-weight:700;color:'+ri[2]+'">'+ri[1]+'</div>';
+    resInfoRow.appendChild(d);
+  });
+  var resNote=document.createElement('div');
+  resNote.style.cssText='font-family:monospace;font-size:8px;color:var(--ink3);margin-left:auto';
+  resNote.textContent='Equity − Paid-up = Opening R&S · seeds reserve projection';
+  resInfoRow.appendChild(resNote);
+  pPanel.appendChild(resInfoRow);
+
+  var pNote=document.createElement('div');
+  pNote.style.cssText='font-family:monospace;font-size:9px;color:var(--ink3);margin-top:8px';
+  pNote.textContent='Maintenance deducted every quarter before tax. Net profit reduces loan each quarter; loss adds to it.';
+  pPanel.appendChild(pNote);
+
+  // ── Delete company button ──
+  var delRow = document.createElement('div');
+  delRow.style.cssText = 'display:flex;justify-content:flex-end;margin-top:12px;padding-top:10px;border-top:1px solid var(--bdr)';
+  var delCoBtn = document.createElement('button');
+  delCoBtn.textContent = '🗑 Delete ' + co.ticker;
+  delCoBtn.style.cssText = 'font-family:monospace;font-size:10px;padding:5px 14px;border-radius:4px;border:1px solid #e05050;background:transparent;color:#e05050;cursor:pointer;transition:all .15s;letter-spacing:.5px';
+  delCoBtn.addEventListener('mouseenter', function(){ delCoBtn.style.background='#3a1a1a'; });
+  delCoBtn.addEventListener('mouseleave', function(){ delCoBtn.style.background='transparent'; });
+  (function(ticker, i){
+    delCoBtn.addEventListener('click', function(){
+      if(!confirm('Delete ' + ticker + ' and ALL its quarterly data? This cannot be undone.')) return;
+      companies.splice(i, 1);
+      Object.keys(activeCo).forEach(function(p){
+        if(activeCo[p] === ticker)
+          activeCo[p] = companies.length ? companies[0].ticker : null;
+      });
+      persist();
+      buildCoBar();
+      renderAll();
+      toast(ticker + ' deleted');
+    });
+  }(co.ticker, ci));
+  delRow.appendChild(delCoBtn);
+  pPanel.appendChild(delRow);
+
+  content.appendChild(pPanel);
+
+  // ── Projection controls ──
+  var projPanel=document.createElement('div');
+  projPanel.className='panel';
+  projPanel.innerHTML='<div class="ptitle">Projection Controls</div>';
+  var projRow=document.createElement('div');
+  projRow.style.cssText='display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap';
+  function projField(lbl,id,inp){
+    var d=document.createElement('div');
+    var l=document.createElement('label');
+    l.style.cssText='font-family:monospace;font-size:9px;color:var(--ink3);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:3px';
+    l.textContent=lbl;
+    inp.id=id; inp.className='ei';
+    d.appendChild(l); d.appendChild(inp);
+    return d;
+  }
+  var nInp=document.createElement('input'); nInp.type='number'; nInp.value='32'; nInp.min='1'; nInp.max='48'; nInp.style.width='70px';
+  var projBtn=document.createElement('button'); projBtn.className='btn btn-river'; projBtn.textContent='Apply Projections';
+  projBtn.addEventListener('click',function(){addProjections(co);persist();renderQ();});
+  projRow.appendChild(projField('Quarters', 'proj_n', nInp));
+  projRow.appendChild(projBtn);
+
+  // PPA escalation status info
+  var cod = +(co.cod||0);
+  var _actQ = co.quarters.filter(function(q){return !q.projected;});
+  var lastActualYR = _actQ.length ? parseQY(_actQ[_actQ.length-1].quarter)[1] : 0;
+  var ppaInfo = document.createElement('div');
+  ppaInfo.style.cssText='margin-left:8px;padding:8px 14px;border-radius:6px;font-family:monospace;font-size:10px;line-height:1.8;align-self:flex-end';
+  if(cod > 0) {
+    var yearsUsed = lastActualYR - cod;
+    var yearsLeft = Math.max(0, 8 - yearsUsed);
+    var isActive  = yearsUsed >= 0 && yearsLeft > 0;
+    ppaInfo.style.background = isActive ? '#e8f5e0' : '#f5f5f5';
+    ppaInfo.style.border = '1px solid ' + (isActive ? 'var(--mtn)' : '#ddd');
+    ppaInfo.innerHTML =
+      '<span style="color:var(--ink3)">PPA Tariff Escalation</span><br>'+
+      '<strong style="color:'+(isActive?'var(--mtn)':'var(--ink3)')+'">'+
+        (isActive ? '3% / yr · ' + yearsLeft + ' yr' + (yearsLeft!==1?'s':'') + ' remaining' : 'Escalation period ended') +
+      '</strong>'+
+      '<span style="color:var(--ink3)"> · COD: '+cod+' BS · Used: '+Math.min(yearsUsed,8)+'/8 yrs</span>';
+  } else {
+    ppaInfo.style.background = '#fffaf0';
+    ppaInfo.style.border = '1px solid #f0c040';
+    ppaInfo.innerHTML = '<span style="color:#c4830a">⚠ COD year not set — projections will be flat (0% growth)</span><br>'+
+      '<span style="color:var(--ink3)">Enter COD year in Company Parameters above to enable 3%/yr PPA escalation</span>';
+  }
+  projRow.appendChild(ppaInfo);
+  projPanel.appendChild(projRow);
+  content.appendChild(projPanel);
+
+  // ── Quarterly table ──
+  var qPanel=document.createElement('div');
+  qPanel.className='panel';
+  qPanel.innerHTML='<div class="ptitle">Quarterly Data — revenue can be entered as standalone or cumulative (YTD) — flag repair quarters to exclude from projection baseline</div>';
+  var tWrap=document.createElement('div'); tWrap.className='tbl-wrap';
+  var tbl=document.createElement('table');
+  var thead=document.createElement('thead');
+  thead.innerHTML='<tr>'+
+    '<th>Qtr</th><th>Mode</th><th>Rev.Input</th><th>Standalone</th><th>YTD</th>'+
+    '<th>Sea%</th><th>OPEX</th><th style="color:#c4830a">Ln%</th><th style="color:#c4830a">Bd%</th>'+
+    '<th>Loan Bal.</th><th style="color:var(--river2)">FinCost</th><th style="color:var(--red)">Maint.</th>'+
+    '<th style="color:var(--river2)">EBIT</th><th style="color:var(--mtn)">Net Profit</th>'+
+    '<th style="color:var(--gold)">EPS</th><th>ROE%</th><th style="color:var(--mtn)">DPS</th>'+
+    '<th style="color:#7b5ea7;background:#f5f0ff">Resv.Bal</th>'+
+    '<th style="color:#7b5ea7;background:#f5f0ff">Resv%</th>'+
+    '<th style="color:#7b5ea7;background:#f5f0ff">Resv.Inc</th>'+
+    '<th style="color:#c0392b;background:#fff5f5;white-space:nowrap">Cash DPS</th>'+
+    '<th style="color:#8e44ad;background:#fdf5ff;white-space:nowrap">Bonus%</th>'+
+    '<th style="color:#16a085;background:#f0fdf9;white-space:nowrap">Right%</th>'+
+    '<th style="color:#16a085;background:#f0fdf9;white-space:nowrap">Right Loan</th>'+
+    '<th></th>'+
+  '</tr>';
+  tbl.appendChild(thead);
+  var tbody=document.createElement('tbody');
+
+  rows.forEach(function(r,ri){
+    var qn=parseQY(r.quarter)[0];
+    var tr=document.createElement('tr');
+    if(r.projected) tr.className='proj-row';
+    else if(r.repairFlag) tr.style.background='#fff8ee';
+
+    var np=r.netProfit||0;
+    var debtStr=np>0?'↓'+fL(np):np<0?'↑'+fL(Math.abs(np)):'';
+    var debtColor=np>0?'var(--mtn)':'var(--red)';
+
+    // ── QUARTER CELL ──
+    var tdQ=document.createElement('td');
+    if(r.projected){
+      tdQ.textContent=r.quarter;
+    } else {
+      var qInp=document.createElement('input');
+      qInp.className='ei'; qInp.value=r.quarter; qInp.style.width='70px';
+      (function(i){qInp.addEventListener('change',function(){co.quarters[i].quarter=this.value;persist();});}(ri));
+      tdQ.appendChild(qInp);
+    }
+    tr.appendChild(tdQ);
+
+    // ── MODE CELL ──
+    var tdMode=document.createElement('td');
+    if(!r.projected){
+      // cumulative toggle
+      var cumBtn=document.createElement('button');
+      cumBtn.textContent=r.inputCumulative?'∑ CUMUL':'① STAND';
+      cumBtn.style.cssText='font-family:monospace;font-size:8px;padding:2px 7px;border-radius:3px;cursor:pointer;display:block;margin-bottom:3px;'+
+        'border:1px solid '+(r.inputCumulative?'var(--river)':'var(--bdr)')+';'+
+        'background:'+(r.inputCumulative?'var(--riverlt)':'transparent')+';'+
+        'color:'+(r.inputCumulative?'var(--river)':'var(--ink3)');
+      (function(i){cumBtn.addEventListener('click',function(){
+        co.quarters[i].inputCumulative=!co.quarters[i].inputCumulative;
+        persist(); renderQ();
+      });}(ri));
+      tdMode.appendChild(cumBtn);
+      // repair toggle
+      var repBtn=document.createElement('button');
+      repBtn.textContent=r.repairFlag?'🔧 REPAIR':'flag repair';
+      repBtn.style.cssText='font-family:monospace;font-size:8px;padding:2px 7px;border-radius:3px;cursor:pointer;display:block;'+
+        'border:1px solid '+(r.repairFlag?'#c4830a':'var(--bdr)')+';'+
+        'background:'+(r.repairFlag?'#fff0d0':'transparent')+';'+
+        'color:'+(r.repairFlag?'#c4830a':'var(--ink3)');
+      (function(i){repBtn.addEventListener('click',function(){
+        co.quarters[i].repairFlag=!co.quarters[i].repairFlag;
+        persist(); renderQ();
+      });}(ri));
+      tdMode.appendChild(repBtn);
+    }
+    tr.appendChild(tdMode);
+
+    // ── REVENUE INPUT CELL ──
+    var tdRevInp=document.createElement('td');
+    tdRevInp.style.minWidth='90px';
+    if(r.projected){
+      tdRevInp.textContent=fL(r.revenue);
+      tdRevInp.style.color='var(--river)';
+    } else {
+      var revInp=document.createElement('input');
+      revInp.type='number'; revInp.className='ei';
+      revInp.value=r.inputCumulative?(r.cumulativeInput!=null?r.cumulativeInput:cumRevs[ri]):r.revenue;
+      if(r.inputCumulative) revInp.style.cssText='border-color:var(--river);background:var(--riverlt)';
+      if(r.repairFlag)      revInp.style.cssText+=(r.inputCumulative?';':'')+'border-color:#c4830a;background:#fffaf0';
+      (function(i){revInp.addEventListener('change',function(){
+        var q=co.quarters[i];
+        if(!q.inputCumulative){
+          q.revenue=+this.value;
+        } else {
+          q.cumulativeInput=+this.value;
+          var qn2=parseQY(q.quarter)[0], yr2=parseQY(q.quarter)[1];
+          var prev=0;
+          for(var k=0;k<i;k++){
+            var pq=co.quarters[k], pp=parseQY(pq.quarter);
+            if(pp[1]===yr2&&pp[0]<qn2&&!pq.projected) prev+=pq.revenue||0;
+          }
+          q.revenue=Math.max(0,+this.value-prev);
+        }
+        persist(); renderQ();
+      });}(ri));
+      tdRevInp.appendChild(revInp);
+    }
+    tr.appendChild(tdRevInp);
+
+    // ── REMAINING CELLS ──
+    function tdText(val,color){
+      var td=document.createElement('td');
+      td.textContent=val; if(color) td.style.color=color;
+      return td;
+    }
+    function tdClass(val,cls){
+      var td=document.createElement('td');
+      td.textContent=val; td.className=cls; return td;
+    }
+    function tdInp(key,val,w,extraStyle){
+      var td=document.createElement('td');
+      if(r.projected){ td.textContent=fL(val); td.style.color='var(--river)'; return td; }
+      var inp=document.createElement('input');
+      inp.type='number'; inp.className='ei'; inp.value=val;
+      if(w) inp.style.width=w;
+      if(extraStyle) inp.style.cssText+=';'+extraStyle;
+      (function(k){ inp.addEventListener('change',function(){ co.quarters[ri][k]=+this.value; persist(); }); }(key));
+      td.appendChild(inp); return td;
+    }
+
+    tr.appendChild(tdText(fL(r.revenue), r.repairFlag?'#c4830a':'var(--mtn)'));        // standalone
+    tr.appendChild(tdText(fL(cumRevs[ri])));                                             // ytd cumul
+    tr.appendChild(tdText((r.repairFlag?'⚠ ':'')+Math.round(SEASONAL[qn]*100)+'%', r.repairFlag?'#c4830a':'var(--gold)')); // season%
+    tr.appendChild(tdInp('opex',r.opex));                                                // opex
+    // ── LOAN RATE — cascades forward to all subsequent quarters ──
+    (function(rowIdx, isProj){
+      var tdLR=document.createElement('td');
+      if(isProj){
+        tdLR.textContent=f2(r.loanRate)+'%';
+        tdLR.style.cssText='font-family:monospace;font-size:10px;color:var(--river)';
+      } else {
+        var lrInp=document.createElement('input');
+        lrInp.type='number'; lrInp.className='ei'; lrInp.value=r.loanRate; lrInp.step='0.25';
+        lrInp.style.cssText='width:50px;border-color:#f0a83055;color:#b07010;font-weight:600';
+        lrInp.title='Change cascades forward to all later quarters';
+        lrInp.addEventListener('change',function(){
+          var newRate=+this.value;
+          // Set this quarter
+          co.quarters[rowIdx].loanRate=newRate;
+          // Cascade forward — update every subsequent actual quarter
+          for(var k=rowIdx+1;k<co.quarters.length;k++){
+            if(!co.quarters[k].projected) co.quarters[k].loanRate=newRate;
+          }
+          persist(); renderQ();
+        });
+        tdLR.appendChild(lrInp);
+      }
+      tr.appendChild(tdLR);
+    }(ri, r.projected));
+
+    // ── BOND RATE — cascades forward to all subsequent quarters ──
+    (function(rowIdx, isProj){
+      var tdBR=document.createElement('td');
+      if(isProj){
+        tdBR.textContent=f2(r.bondRate)+'%';
+        tdBR.style.cssText='font-family:monospace;font-size:10px;color:var(--river)';
+      } else {
+        var brInp=document.createElement('input');
+        brInp.type='number'; brInp.className='ei'; brInp.value=r.bondRate; brInp.step='0.25';
+        brInp.style.cssText='width:50px;border-color:#f0a83055;color:#b07010;font-weight:600';
+        brInp.title='Change cascades forward to all later quarters';
+        brInp.addEventListener('change',function(){
+          var newRate=+this.value;
+          co.quarters[rowIdx].bondRate=newRate;
+          for(var k=rowIdx+1;k<co.quarters.length;k++){
+            if(!co.quarters[k].projected) co.quarters[k].bondRate=newRate;
+          }
+          persist(); renderQ();
+        });
+        tdBR.appendChild(brInp);
+      }
+      tr.appendChild(tdBR);
+    }(ri, r.projected));
+    // loan balance + debt arrow
+    var tdLB=document.createElement('td');
+    tdLB.style.cssText='font-size:10px;color:var(--ink3)';
+    tdLB.innerHTML=fL(r.loanBalance)+(debtStr?('<br><span style="color:'+debtColor+';font-size:9px">'+debtStr+'</span>'):'');
+    tr.appendChild(tdLB);
+    tr.appendChild(tdClass(fL(r.finCost),'dn'));                                         // fin cost
+    tr.appendChild(tdText(fL(r.maintenanceCost),'var(--red)'));                          // maintenance
+    tr.appendChild(tdClass(fL(r.ebit), r.ebit>=0?'up':'dn'));                           // ebit
+    tr.appendChild(tdClass(fL(r.netProfit), r.netProfit>=0?'up':'dn'));                 // net profit
+    tr.appendChild(tdText(f2(r.eps),'var(--gold)'));                                     // eps
+    var roeClass=(r.roe||0)>15?'up':(r.roe||0)>0?'warn':'dn';
+    tr.appendChild(tdClass(f2(r.roe)+'%',roeClass));                                    // roe
+    tr.appendChild(tdText(f2(r.dps),'var(--mtn)'));                                     // dps
+
+    // Reserve & Surplus cells
+    var hasReserve = (r.reserveBalance||0) > 1;
+    var tdResB=document.createElement('td');
+    tdResB.style.cssText='background:#f5f0ff;font-family:monospace;font-size:10px;color:'+(hasReserve?'#7b5ea7':'var(--ink3)');
+    tdResB.textContent=hasReserve ? fL(r.reserveBalance) : '—';
+    if(hasReserve) tdResB.title='Reserve & Surplus accumulated after loan fully repaid';
+    tr.appendChild(tdResB);
+
+    var tdResR=document.createElement('td');
+    tdResR.style.cssText='background:#f5f0ff;font-family:monospace;font-size:10px;color:'+(hasReserve?'#7b5ea7':'var(--ink3)');
+    tdResR.textContent=hasReserve ? f2(r.reserveRate)+'%' : '—';
+    if(hasReserve) tdResR.title='Deposit rate = Loan Rate ('+f2(r.loanRate)+'%) - 3.5% Nepal bank net spread';
+    tr.appendChild(tdResR);
+
+    var tdResI=document.createElement('td');
+    var ri2=(r.reserveIncome||0);
+    tdResI.style.cssText='background:#f5f0ff;font-family:monospace;font-size:10px;font-weight:'+(ri2>0?'700':'400')+';color:'+(ri2>0?'#7b5ea7':'var(--ink3)');
+    tdResI.textContent=ri2>0 ? '+'+fL(ri2) : '—';
+    if(ri2>0) tdResI.title='Quarterly interest income on reserve deposits, added to revenue';
+    tr.appendChild(tdResI);
+
+    // ── CORPORATE ACTION CELLS ──
+    // Cash DPS — dividend paid per share this quarter
+    (function(rowIdx){
+      var td=document.createElement('td'); td.style.background='#fff5f5';
+      if(r.projected){
+        var v=r.cashDPS||0;
+        td.textContent=v>0?f2(v):'—';
+        td.style.cssText='background:#fff5f5;color:'+(v>0?'#c0392b':'var(--ink3)')+';font-size:10px';
+      } else {
+        var inp=document.createElement('input');
+        inp.type='number'; inp.className='ei'; inp.value=r.cashDPS||0; inp.step='0.5';
+        inp.style.cssText='width:52px;border-color:#f9c4c455;color:#c0392b';
+        inp.title='Cash dividend paid per share this quarter';
+        (function(k){inp.addEventListener('change',function(){ co.quarters[rowIdx][k]=+this.value; persist(); renderQ(); });}('cashDPS'));
+        td.appendChild(inp);
+      }
+      tr.appendChild(td);
+    }(ri));
+
+    // Bonus % — bonus shares issued this quarter
+    (function(rowIdx){
+      var td=document.createElement('td'); td.style.background='#fdf5ff';
+      if(r.projected){
+        var v=r.bonusPct||0;
+        td.textContent=v>0?f2(v)+'%':'—';
+        td.style.cssText='background:#fdf5ff;color:'+(v>0?'#8e44ad':'var(--ink3)')+';font-size:10px';
+      } else {
+        var inp=document.createElement('input');
+        inp.type='number'; inp.className='ei'; inp.value=r.bonusPct||0; inp.step='5';
+        inp.style.cssText='width:46px;border-color:#d7b4f055;color:#8e44ad';
+        inp.title='Bonus share % (e.g. 15 = 15% new shares issued from reserve)';
+        (function(k){inp.addEventListener('change',function(){ co.quarters[rowIdx][k]=+this.value; persist(); renderQ(); });}('bonusPct'));
+        td.appendChild(inp);
+      }
+      tr.appendChild(td);
+    }(ri));
+
+    // Right share % — new shares issued via rights
+    (function(rowIdx){
+      var td=document.createElement('td'); td.style.background='#f0fdf9';
+      if(r.projected){
+        var v=r.rightPct||0;
+        td.textContent=v>0?f2(v)+'%':'—';
+        td.style.cssText='background:#f0fdf9;color:'+(v>0?'#16a085':'var(--ink3)')+';font-size:10px';
+      } else {
+        var inp=document.createElement('input');
+        inp.type='number'; inp.className='ei'; inp.value=r.rightPct||0; inp.step='5';
+        inp.style.cssText='width:46px;border-color:#a8dfd055;color:#16a085';
+        inp.title='Right share % (e.g. 20 = 20% new shares issued at face value)';
+        (function(k){inp.addEventListener('change',function(){ co.quarters[rowIdx][k]=+this.value; persist(); renderQ(); });}('rightPct'));
+        td.appendChild(inp);
+      }
+      tr.appendChild(td);
+    }(ri));
+
+    // Right loan repayment — amount from right share proceeds used to repay loan
+    (function(rowIdx){
+      var td=document.createElement('td'); td.style.background='#f0fdf9';
+      if(r.projected){
+        var v=r.rightLoanRepay||0;
+        td.textContent=v>0?fL(v):'—';
+        td.style.cssText='background:#f0fdf9;color:'+(v>0?'#16a085':'var(--ink3)')+';font-size:10px';
+      } else {
+        var inp=document.createElement('input');
+        inp.type='number'; inp.className='ei'; inp.value=r.rightLoanRepay||0;
+        inp.style.cssText='width:72px;border-color:#a8dfd055;color:#16a085';
+        inp.title='Amount from right share proceeds used to repay loan (NPR)';
+        (function(k){inp.addEventListener('change',function(){ co.quarters[rowIdx][k]=+this.value; persist(); renderQ(); });}('rightLoanRepay'));
+        td.appendChild(inp);
+      }
+      tr.appendChild(td);
+    }(ri));
+
+    // delete quarter button
+    var tdDel=document.createElement('td');
+    if(!r.projected){
+      var dBtn=document.createElement('button');
+      dBtn.textContent='\u2715';
+      dBtn.style.cssText='font-family:monospace;font-size:11px;padding:2px 8px;border:1px solid var(--bdr);border-radius:3px;cursor:pointer;color:var(--red);background:transparent';
+      (function(i){dBtn.addEventListener('click',function(){co.quarters.splice(i,1);persist();renderQ();});}(ri));
+      tdDel.appendChild(dBtn);
+    }
+    tr.appendChild(tdDel);
+
+    tbody.appendChild(tr);
+  });
+
+  tbl.appendChild(tbody); tWrap.appendChild(tbl); qPanel.appendChild(tWrap);
+  content.appendChild(qPanel);
+
+  // ── Reserve & Surplus Panel ──
+  var hasAnyReserve = rows.some(function(r){ return (r.reserveBalance||0)>1; });
+  if(hasAnyReserve){
+    var rsPanel=document.createElement('div'); rsPanel.className='panel';
+    rsPanel.style.cssText='border-left:4px solid #7b5ea7';
+
+    var rsTitle=document.createElement('div'); rsTitle.className='ptitle';
+    rsTitle.style.color='#7b5ea7';
+    rsTitle.textContent='Reserve & Surplus — interest income after loan fully repaid';
+    rsPanel.appendChild(rsTitle);
+
+    // Summary cards
+    var lastReserveRow=null;
+    for(var rsi=rows.length-1;rsi>=0;rsi--){ if((rows[rsi].reserveBalance||0)>1){lastReserveRow=rows[rsi];break;} }
+    var totalReserveIncome=rows.reduce(function(s,r){return s+(r.reserveIncome||0);},0);
+
+    var rsCards=document.createElement('div');
+    rsCards.style.cssText='display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px';
+    rsCards.innerHTML=
+      '<div class="sc" style="border-top-color:#7b5ea7">'+
+        '<div class="sc-lbl">Current Reserve Balance</div>'+
+        '<div class="sc-val" style="color:#7b5ea7">'+fL(lastReserveRow?lastReserveRow.reserveBalance:0)+'</div>'+
+        '<div class="sc-sub">NPR accumulated</div>'+
+      '</div>'+
+      '<div class="sc" style="border-top-color:#7b5ea7">'+
+        '<div class="sc-lbl">Deposit Rate</div>'+
+        '<div class="sc-val" style="color:#7b5ea7">'+(lastReserveRow?f2(lastReserveRow.reserveRate):'—')+'%</div>'+
+        '<div class="sc-sub">Loan rate − 3.5% spread</div>'+
+      '</div>'+
+      '<div class="sc" style="border-top-color:#7b5ea7">'+
+        '<div class="sc-lbl">Latest Quarterly Income</div>'+
+        '<div class="sc-val" style="color:#7b5ea7">+'+fL(lastReserveRow?lastReserveRow.reserveIncome:0)+'</div>'+
+        '<div class="sc-sub">Added to revenue</div>'+
+      '</div>'+
+      '<div class="sc" style="border-top-color:#7b5ea7">'+
+        '<div class="sc-lbl">Total Reserve Income</div>'+
+        '<div class="sc-val" style="color:#7b5ea7">+'+fL(totalReserveIncome)+'</div>'+
+        '<div class="sc-sub">Cumulative all quarters</div>'+
+      '</div>';
+    rsPanel.appendChild(rsCards);
+
+    // Note explaining the mechanics
+    var rsNote=document.createElement('div');
+    rsNote.style.cssText='font-family:monospace;font-size:9px;color:var(--ink3);background:#faf8ff;border:1px solid #e0d8f5;border-radius:4px;padding:10px 14px;line-height:1.8';
+    rsNote.innerHTML=
+      '<strong style="color:#7b5ea7">How this works:</strong> Once the loan balance reaches NPR 0, net profit no longer reduces debt. '+
+      'The retained portion (100% − payout%) accumulates as Reserve &amp; Surplus. '+
+      'This reserve is modelled as deposited in a bank at <strong>Loan Rate − 3.5%</strong> (Nepal Rastra Bank standard net spread). '+
+      'The resulting quarterly interest income is added to the company\'s revenue each quarter, improving EPS and net profit going forward.';
+    rsPanel.appendChild(rsNote);
+    content.appendChild(rsPanel);
+  }
+
+  // ── Annual Report table ──
+  // Group rows by fiscal year
+  var byYear={};
+  rows.forEach(function(r){
+    var p=parseQY(r.quarter);
+    if(!byYear[p[1]]) byYear[p[1]]={};
+    byYear[p[1]][p[0]]=r;
+  });
+
+  var annPanel=document.createElement('div'); annPanel.className='panel';
+  annPanel.innerHTML='<div class="ptitle">Annual Report — actual quarters summed; estimated where data missing</div>';
+  var annWrap=document.createElement('div'); annWrap.className='tbl-wrap';
+  var annTbl=document.createElement('table');
+  annTbl.innerHTML='<thead><tr>'+
+    '<th>Year</th>'+
+    '<th>Q1 Rev.</th><th>Q2 Rev.</th><th>Q3 Rev.</th><th>Q4 Rev.</th>'+
+    '<th style="background:#f0f7e8;color:var(--mtn)">Annual Revenue</th>'+
+    '<th style="background:#f0f7e8;color:var(--mtn)">Annual Net Profit</th>'+
+    '<th style="background:#f0f7e8;color:var(--gold)">Annual EPS</th>'+
+    '<th style="background:#f0f7e8;color:var(--mtn)">Annual DPS</th>'+
+    '<th style="background:#f0f7e8">ROE %</th>'+
+    '<th>Coverage</th>'+
+  '</tr></thead>';
+  var annTbody=document.createElement('tbody');
+
+  Object.keys(byYear).sort().forEach(function(yr){
+    var qm=byYear[yr];
+    var allFour=[1,2,3,4].every(function(q){return !!qm[q];});
+    var anyActual=[1,2,3,4].some(function(q){return qm[q]&&!qm[q].projected;});
+    if(!anyActual) return; // skip fully-projected years
+
+    // For missing quarters, estimate from a normal actual using seasonal weights
+    var norQ=[1,2,3,4].find(function(q){return qm[q]&&!qm[q].repairFlag&&!qm[q].projected;});
+    var kq=norQ||[1,2,3,4].find(function(q){return qm[q]&&!qm[q].projected;});
+    var baseAnn=kq ? (qm[kq].revenue||0)/(SEASONAL[kq]||0.42) : 0;
+
+    // Sum each metric across all 4 quarters (actual or estimated)
+    var totRev=0, totNP=0, totDPS=0;
+    var actualCount=0;
+    [1,2,3,4].forEach(function(q){
+      var row=qm[q];
+      if(row&&!row.projected){
+        totRev+=row.revenue||0;
+        totNP +=row.netProfit||0;
+        totDPS+=row.dps||0;
+        actualCount++;
+      } else {
+        // estimate revenue only; NP/DPS estimated proportionally
+        var estRev=baseAnn*SEASONAL[q];
+        var estNP=kq ? (qm[kq].netProfit||0)*(SEASONAL[q]/SEASONAL[kq]) : 0;
+        var estDPS=kq ? (qm[kq].dps||0)*(SEASONAL[q]/SEASONAL[kq]) : 0;
+        totRev+=estRev; totNP+=estNP; totDPS+=estDPS;
+      }
+    });
+
+    var annEPS=+(co.shares||1)>0 ? totNP/+(co.shares||1) : 0;
+    var annROE=co.equity>0 ? (totNP/co.equity)*100 : 0;
+    var isComplete=actualCount===4;
+    var isFull=allFour;
+
+    // Build the row
+    var tr=document.createElement('tr');
+    tr.style.cssText=isComplete
+      ? 'background:#f7fff4;font-weight:600'
+      : 'background:#fffdf5';
+
+    // Year cell
+    var tdYr=document.createElement('td');
+    tdYr.innerHTML='<strong>'+yr+'</strong>'+
+      (isComplete
+        ? '<br><span style="font-size:8px;font-family:monospace;background:var(--mtn);color:#fff;padding:1px 5px;border-radius:2px;font-weight:400">FULL YEAR</span>'
+        : '<br><span style="font-size:8px;font-family:monospace;background:#e0a800;color:#fff;padding:1px 5px;border-radius:2px;font-weight:400">'+actualCount+'/4 Q</span>');
+    tr.appendChild(tdYr);
+
+    // Q1–Q4 revenue cells
+    [1,2,3,4].forEach(function(q){
+      var td=document.createElement('td');
+      var row=qm[q];
+      if(row&&!row.projected){
+        td.textContent=fL(row.revenue);
+        td.style.color=row.repairFlag?'#c4830a':'var(--ink2)';
+        if(row.repairFlag) td.title='Repair quarter — excluded from projection baseline';
+      } else {
+        td.textContent=fL(baseAnn*SEASONAL[q]);
+        td.style.cssText='color:var(--river);font-style:italic;font-size:10px';
+        td.title='Estimated from seasonal weights';
+      }
+      tr.appendChild(td);
+    });
+
+    // Annual totals
+    function annTd(val,color,bold){
+      var td=document.createElement('td');
+      td.style.cssText='background:#f0f7e8;color:'+(color||'var(--ink)')+(bold?';font-weight:700':'');
+      td.textContent=val; return td;
+    }
+    tr.appendChild(annTd(fL(totRev),'var(--mtn)',true));
+    tr.appendChild(annTd(fL(totNP), totNP>=0?'var(--mtn)':'var(--red)', true));
+    tr.appendChild(annTd(f2(annEPS),'var(--gold)',true));
+    tr.appendChild(annTd(f2(totDPS),'var(--mtn)',false));
+    var roeTd=annTd(f2(annROE)+'%', annROE>15?'var(--mtn)':annROE>0?'var(--gold)':'var(--red)', false);
+    tr.appendChild(roeTd);
+
+    // Coverage label
+    var tdCov=document.createElement('td');
+    tdCov.style.cssText='font-family:monospace;font-size:9px;color:var(--ink3)';
+    tdCov.textContent=isComplete?'All 4 actual':actualCount+' actual + '+(4-actualCount)+' est.';
+    tr.appendChild(tdCov);
+
+    annTbody.appendChild(tr);
+
+    // ── ANNUALIZED SUMMARY ROW after Q4 ──
+    if(isComplete){
+      var sumRow=document.createElement('tr');
+      sumRow.style.cssText='background:#e8f5e0;border-top:2px solid var(--mtn)';
+      sumRow.innerHTML=
+        '<td colspan="5" style="font-family:monospace;font-size:10px;color:var(--mtn);font-weight:700;padding:6px 8px">'+
+          '▶ '+yr+' Annualized Total (Q1+Q2+Q3+Q4)'+
+        '</td>'+
+        '<td style="background:#dff0d4;font-family:monospace;font-size:12px;font-weight:700;color:var(--mtn)">'+fL(totRev)+'</td>'+
+        '<td style="background:#dff0d4;font-family:monospace;font-size:12px;font-weight:700;color:'+(totNP>=0?'var(--mtn)':'var(--red)')+'">'+fL(totNP)+'</td>'+
+        '<td style="background:#dff0d4;font-family:monospace;font-size:12px;font-weight:700;color:var(--gold)">'+f2(annEPS)+'</td>'+
+        '<td style="background:#dff0d4;font-family:monospace;font-size:11px;color:var(--mtn)">'+f2(totDPS)+'</td>'+
+        '<td style="background:#dff0d4;font-family:monospace;font-size:11px;color:'+(annROE>15?'var(--mtn)':annROE>0?'var(--gold)':'var(--red)')+'">'+f2(annROE)+'%</td>'+
+        '<td style="font-family:monospace;font-size:9px;color:var(--ink3)">Actual sum</td>';
+      annTbody.appendChild(sumRow);
+    }
+  });
+
+  annTbl.appendChild(annTbody); annWrap.appendChild(annTbl); annPanel.appendChild(annWrap);
+  content.appendChild(annPanel);
+
+  // ── 4-Year Projection Summary ──
+  var projRows = rows.filter(function(r){ return r.projected; });
+  if(projRows.length >= 4) {
+    // Group projected rows by year
+    var projByYear = {};
+    projRows.forEach(function(r){
+      var p=parseQY(r.quarter);
+      if(!projByYear[p[1]]) projByYear[p[1]] = [];
+      projByYear[p[1]].push(r);
+    });
+
+    var pyPanel = document.createElement('div'); pyPanel.className='panel';
+    pyPanel.style.cssText='border-top:3px solid var(--river)';
+    pyPanel.innerHTML='<div class="ptitle" style="color:var(--river)">Long-Term Projection — Annual Summary (Projected Years)</div>';
+
+    // Chart wrapper
+    var pyChartRow = document.createElement('div');
+    pyChartRow.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px';
+    pyChartRow.innerHTML=
+      '<div><div style="font-family:monospace;font-size:9px;color:var(--ink3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Revenue & Net Profit Trend</div><div style="position:relative;height:180px"><canvas id="ch_py_rev"></canvas></div></div>'+
+      '<div><div style="font-family:monospace;font-size:9px;color:var(--ink3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">EPS Trend</div><div style="position:relative;height:180px"><canvas id="ch_py_eps"></canvas></div></div>';
+    pyPanel.appendChild(pyChartRow);
+
+    // Table
+    var pyWrap = document.createElement('div'); pyWrap.className='tbl-wrap';
+    var pyTbl  = document.createElement('table');
+    pyTbl.innerHTML='<thead><tr>'+
+      '<th>Proj. Year</th>'+
+      '<th>Q1 Revenue</th><th>Q2 Revenue</th><th>Q3 Revenue</th><th>Q4 Revenue</th>'+
+      '<th style="background:#e8f0fa;color:var(--river)">Annual Revenue</th>'+
+      '<th style="background:#e8f0fa;color:var(--river)">Annual Net Profit</th>'+
+      '<th style="background:#e8f0fa;color:var(--gold)">Annual EPS</th>'+
+      '<th style="background:#e8f0fa;color:var(--mtn)">Annual DPS</th>'+
+      '<th style="background:#e8f0fa">ROE %</th>'+
+      '<th style="background:#e8f0fa">Loan Balance</th>'+
+    '</tr></thead>';
+    var pyTbody = document.createElement('tbody');
+
+    // For charts
+    var pyLabels=[], pyRevs=[], pyNPs=[], pyEPSs=[];
+
+    Object.keys(projByYear).sort().forEach(function(yr, yIdx){
+      var qrows = projByYear[yr];
+      // Only render if we have all 4 quarters for this year
+      if(qrows.length < 4) return;
+      // Sort by quarter number
+      qrows.sort(function(a,b){ return qOf(a.quarter)-qOf(b.quarter); });
+
+      var totRev=0, totNP=0, totDPS=0, lastLB=0;
+      qrows.forEach(function(r){
+        totRev += r.revenue||0;
+        totNP  += r.netProfit||0;
+        totDPS += r.dps||0;
+        lastLB  = r.loanBalance||0;
+      });
+      var annEPSy = +(co.shares||1)>0 ? totNP/+(co.shares||1) : 0;
+      var annROEy = co.equity>0 ? (totNP/co.equity)*100 : 0;
+
+      pyLabels.push(yr);
+      pyRevs.push(totRev);
+      pyNPs.push(totNP);
+      pyEPSs.push(annEPSy);
+
+      var tr = document.createElement('tr');
+      // Alternating subtle colour by year index
+      tr.style.cssText = yIdx%2===0 ? 'background:#f5f8ff' : 'background:#eef3ff';
+
+      // Year cell with index badge
+      var tdYr = document.createElement('td');
+      tdYr.innerHTML =
+        '<strong style="font-size:13px">'+yr+'</strong>'+
+        '<br><span style="font-family:monospace;font-size:8px;background:var(--river);color:#fff;padding:1px 5px;border-radius:2px">YEAR '+(yIdx+1)+'</span>';
+      tr.appendChild(tdYr);
+
+      // Q1-Q4 revenue
+      qrows.forEach(function(r){
+        var td=document.createElement('td');
+        td.style.cssText='font-family:monospace;font-size:10px;color:var(--river);font-style:italic';
+        td.textContent=fL(r.revenue);
+        tr.appendChild(td);
+      });
+
+      // Annual totals
+      function pyTd(val,color,size){
+        var td=document.createElement('td');
+        td.style.cssText='background:#e8f0fa;font-family:monospace;font-weight:700;color:'+(color||'var(--river)')+(size?';font-size:'+size:'');
+        td.textContent=val; return td;
+      }
+      tr.appendChild(pyTd(fL(totRev),'var(--river)','12px'));
+      tr.appendChild(pyTd(fL(totNP), totNP>=0?'var(--mtn)':'var(--red)','12px'));
+      tr.appendChild(pyTd(f2(annEPSy),'var(--gold)','12px'));
+      tr.appendChild(pyTd(f2(totDPS),'var(--mtn)'));
+      tr.appendChild(pyTd(f2(annROEy)+'%', annROEy>15?'var(--mtn)':annROEy>0?'var(--gold)':'var(--red)'));
+      tr.appendChild(pyTd(fL(lastLB),'var(--ink3)'));
+
+      pyTbody.appendChild(tr);
+    });
+
+    pyTbl.appendChild(pyTbody); pyWrap.appendChild(pyTbl); pyPanel.appendChild(pyWrap);
+    content.appendChild(pyPanel);
+
+    // Render charts after DOM is ready
+    setTimeout(function(){
+      killChart('ch_py_rev'); killChart('ch_py_eps');
+      var cOpts = {
+        responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{labels:{color:'#8a8a7a',font:{family:'monospace',size:10}}}},
+        scales:{
+          x:{grid:{color:'rgba(0,0,0,.05)'},ticks:{color:'#8a8a7a',font:{family:'monospace',size:10}}},
+          y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{color:'#8a8a7a',font:{family:'monospace',size:10},callback:function(v){return v>=1e7?(v/1e7).toFixed(1)+'Cr':v>=1e5?(v/1e5).toFixed(0)+'L':v;}}}
+        }
+      };
+      var revEl=document.getElementById('ch_py_rev');
+      var epsEl=document.getElementById('ch_py_eps');
+      if(revEl) chartObjs['ch_py_rev']=new Chart(revEl,{
+        type:'bar', data:{labels:pyLabels, datasets:[
+          {label:'Annual Revenue',    data:pyRevs, backgroundColor:'rgba(26,107,138,.65)', borderRadius:4},
+          {label:'Annual Net Profit', data:pyNPs,  backgroundColor:'rgba(45,90,61,.65)',   borderRadius:4}
+        ]}, options:cOpts
+      });
+      if(epsEl) chartObjs['ch_py_eps']=new Chart(epsEl,{
+        type:'line', data:{labels:pyLabels, datasets:[
+          {label:'Annual EPS',data:pyEPSs,borderColor:'#c4830a',backgroundColor:'rgba(196,131,10,.1)',tension:.35,pointRadius:5,borderWidth:2,fill:true}
+        ]}, options:Object.assign({},cOpts,{scales:Object.assign({},cOpts.scales,{y:{grid:{color:'rgba(0,0,0,.05)'},ticks:{color:'#8a8a7a',font:{family:'monospace',size:10}}}})})
+      });
+    },80);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER: VALUATION
+// ═══════════════════════════════════════════════════════════════════
+function renderVal() {
+  buildCoBar();
+  var content=document.getElementById('val-content'); clr(content);
+  if(!companies.length) return;
+  if(!activeCo.valuation) activeCo.valuation=companies[0].ticker;
+  var co=companies.find(function(c){return c.ticker===activeCo.valuation;});
+  if(!co){activeCo.valuation=companies[0].ticker; co=companies[0];}
+  addProjections(co);
+  var v=calcValuation(co);
+  var ug=v.graham>0?((v.graham-co.cmp)/co.cmp*100).toFixed(1):'—';
+  var ud=v.ddm>0?((v.ddm-co.cmp)/co.cmp*100).toFixed(1):'—';
+
+  content.innerHTML=
+    '<div class="g2">'+
+      '<div class="panel" style="border-left:4px solid var(--river)">'+
+        '<div class="ptitle">Graham Number</div>'+
+        '<div style="font-size:30px;font-weight:700;color:'+(v.graham>co.cmp?'var(--mtn)':'var(--red)')+'">NPR '+f2(v.graham)+'</div>'+
+        '<div style="font-family:monospace;font-size:10px;color:var(--ink3);margin-top:10px;line-height:2">'+
+          '√(22.5 × AnnualEPS × BVPS)<br>'+
+          'AnnualEPS: '+f2(v.annEPS)+' · BVPS: '+f2(v.bvps)+'<br>'+
+          'CMP: NPR '+co.cmp+' · Upside: <strong style="color:'+(+ug>=0?'var(--mtn)':'var(--red)')+'">'+ug+'%</strong>'+
+        '</div>'+
+      '</div>'+
+      '<div class="panel" style="border-left:4px solid var(--mtn)">'+
+        '<div class="ptitle">DDM Fair Value</div>'+
+        '<div style="font-size:30px;font-weight:700;color:'+(v.ddm>co.cmp?'var(--mtn)':'var(--red)')+'">NPR '+f2(v.ddm)+'</div>'+
+        '<div style="font-family:monospace;font-size:10px;color:var(--ink3);margin-top:10px;line-height:2">'+
+          'DPS×(1+g)/(r−g)<br>'+
+          'DPS: '+f2(v.lastDPS)+' · r: '+G.discount+'% · g: '+G.growth+'%<br>'+
+          'CMP: NPR '+co.cmp+' · Upside: <strong style="color:'+(+ud>=0?'var(--mtn)':'var(--red)')+'">'+ud+'%</strong>'+
+        '</div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="g4">'+
+      '<div class="sc river"><div class="sc-lbl">P/E Ratio</div><div class="sc-val">'+f2(v.pe)+'x</div><div class="sc-sub">CMP / Annual EPS</div></div>'+
+      '<div class="sc gold"><div class="sc-lbl">P/B Ratio</div><div class="sc-val">'+f2(v.pb)+'x</div><div class="sc-sub">CMP / BVPS</div></div>'+
+      '<div class="sc mtn"><div class="sc-lbl">Annual EPS</div><div class="sc-val">NPR '+f2(v.annEPS)+'</div><div class="sc-sub">Last 4 quarters</div></div>'+
+      '<div class="sc '+(v.lastDPS>0?'mtn':'red')+'"><div class="sc-lbl">DPS (Latest)</div><div class="sc-val">NPR '+f2(v.lastDPS)+'</div><div class="sc-sub">Payout: '+co.payout+'%</div></div>'+
+    '</div>';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER: COMPARE
+// ═══════════════════════════════════════════════════════════════════
+function renderCmp() {
+  var content=document.getElementById('cmp-content'); clr(content);
+  if(companies.length<2){
+    content.innerHTML='<div style="padding:48px;text-align:center;font-family:monospace;color:var(--ink3)">Add at least 2 companies to compare.</div>';
+    return;
+  }
+  companies.forEach(addProjections);
+  var vals=companies.map(function(co){return {co:co,v:calcValuation(co)};});
+  var metrics=[
+    ['CMP (NPR)',         function(x){return x.co.cmp;},                              f2,  'any'],
+    ['Annual EPS',        function(x){return x.v.annEPS;},                            f2,  'high'],
+    ['Graham Fair Value', function(x){return x.v.graham;},                            f2,  'high'],
+    ['DDM Fair Value',    function(x){return x.v.ddm;},                               f2,  'high'],
+    ['P/E Ratio',         function(x){return x.v.pe;},                                f2,  'low'],
+    ['P/B Ratio',         function(x){return x.v.pb;},                                f2,  'low'],
+    ['Latest ROE%',       function(x){var a=x.v.actuals;return a.length?(a[a.length-1].roe||0):0;},function(n){return f2(n)+'%';},'high'],
+    ['DPS',               function(x){return x.v.lastDPS;},                           f2,  'high'],
+    ['Maintenance/Q',     function(x){return x.co.maintenance||0;},                   fL,  'any'],
+    ['Upside Graham%',    function(x){return x.v.graham>0?((x.v.graham-x.co.cmp)/x.co.cmp*100):0;},function(n){return f2(n)+'%';},'high'],
+  ];
+
+  var panel=document.createElement('div'); panel.className='panel';
+  panel.innerHTML='<div class="ptitle">Side-by-Side Comparison</div>';
+  var wrap=document.createElement('div'); wrap.className='tbl-wrap';
+  var tbl=document.createElement('table');
+  var thead=document.createElement('thead');
+  var hdRow=document.createElement('tr');
+  var thBlank=document.createElement('th'); hdRow.appendChild(thBlank);
+  vals.forEach(function(x){var th=document.createElement('th');th.textContent=x.co.ticker;hdRow.appendChild(th);});
+  thead.appendChild(hdRow); tbl.appendChild(thead);
+  var tbody=document.createElement('tbody');
+  metrics.forEach(function(m){
+    var label=m[0],fn=m[1],fmt=m[2],hl=m[3];
+    var nums=vals.map(fn);
+    var best=hl==='high'?Math.max.apply(null,nums):hl==='low'?Math.min.apply(null,nums):null;
+    var tr=document.createElement('tr');
+    var tdL=document.createElement('td'); tdL.style.fontWeight='600'; tdL.textContent=label; tr.appendChild(tdL);
+    vals.forEach(function(x,i){
+      var val=fn(x), td=document.createElement('td');
+      td.textContent=fmt(val)+(best!==null&&Math.abs(val-best)<0.001?' ★':'');
+      if(best!==null&&Math.abs(val-best)<0.001) td.className='up';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody); wrap.appendChild(tbl); panel.appendChild(wrap);
+  content.appendChild(panel);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// FORMULAS PAGE
+// ═══════════════════════════════════════════════════════════════════
+function buildFormulasPage() {
+  var panel=document.getElementById('formulas-panel'); clr(panel);
+  var title=document.createElement('div'); title.className='ptitle'; title.textContent='Formula Editor — JS expressions, must return a number';
+  panel.appendChild(title);
+  var defs=[
+    ['fin_cost',  'Financial Cost',  ['loanBalance','bondBalance','loanRate','bondRate']],
+    ['ebit',      'EBIT',            ['revenue','opex']],
+    ['net_profit','Net Profit',      ['ebit','finCost','maintenanceCost','taxRate']],
+    ['eps',       'EPS',             ['netProfit','shares']],
+    ['roe',       'ROE',             ['netProfit','equity']],
+    ['graham',    'Graham Number',   ['annualEPS','bvps']],
+    ['ddm',       'DDM Fair Value',  ['dps','discountRate','growthRate']],
+    ['dps',       'DPS',             ['netProfit','payoutRatio','shares']],
+  ];
+  defs.forEach(function(d){
+    var key=d[0],lbl=d[1],vars=d[2];
+    var div=document.createElement('div'); div.className='fe';
+    var label=document.createElement('label');
+    label.textContent=lbl+' ';
+    var err=document.createElement('span'); err.id='fe_err_'+key; err.className='fe-err';
+    label.appendChild(err);
+    var ta=document.createElement('textarea'); ta.id='f_'+key; ta.value=F[key]||DEF_F[key];
+    var varsDiv=document.createElement('div'); varsDiv.className='vars';
+    varsDiv.textContent='vars: ';
+    vars.forEach(function(v){var s=document.createElement('span');s.textContent=v;varsDiv.appendChild(s);});
+    div.appendChild(label); div.appendChild(ta); div.appendChild(varsDiv);
+    panel.appendChild(div);
+  });
+  var btns=document.createElement('div'); btns.style.cssText='display:flex;gap:8px;margin-top:8px';
+  var saveBtn=document.createElement('button'); saveBtn.className='btn btn-river'; saveBtn.textContent='Save Formulas';
+  saveBtn.addEventListener('click',function(){
+    defs.forEach(function(d){var ta=document.getElementById('f_'+d[0]);if(ta)F[d[0]]=ta.value;});
+    persist(); renderAll(); toast('Formulas saved');
+  });
+  var resetBtn=document.createElement('button'); resetBtn.className='btn btn-out'; resetBtn.textContent='Reset Defaults';
+  resetBtn.addEventListener('click',function(){
+    F=Object.assign({},DEF_F);
+    defs.forEach(function(d){var ta=document.getElementById('f_'+d[0]);if(ta)ta.value=F[d[0]];});
+    persist(); renderAll(); toast('Formulas reset');
+  });
+  btns.appendChild(saveBtn); btns.appendChild(resetBtn);
+  panel.appendChild(btns);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// GLOBALS BAR
+// ═══════════════════════════════════════════════════════════════════
+function buildGbar() {
+  var bar=document.getElementById('gbar'); clr(bar);
+  var fields=[
+    ['NRB Rate%','nrb',G.nrb],
+    ['Loan Rate%','loanRate',G.loanRate],
+    ['Bond Rate%','bondRate',G.bondRate],
+    ['DDM Disc%','discount',G.discount],
+    ['DDM Growth%','growth',G.growth],
+    ['Tax Rate%','tax',G.tax],
+  ];
+  fields.forEach(function(d){
+    var lbl=d[0],key=d[1],val=d[2];
+    var wrap=document.createElement('div');
+    wrap.style.cssText='display:flex;align-items:center;gap:5px';
+    var label=document.createElement('label'); label.textContent=lbl;
+    var inp=document.createElement('input');
+    inp.type='number'; inp.step='0.25'; inp.value=val; inp.id='g_'+key;
+    (function(k){inp.addEventListener('change',function(){G[k]=+this.value;});}(key));
+    wrap.appendChild(label); wrap.appendChild(inp);
+    bar.appendChild(wrap);
+  });
+  var applyBtn=document.createElement('button'); applyBtn.style.cssText='font-family:monospace;font-size:10px;background:var(--mtn);color:#fff;border:none;padding:5px 12px;border-radius:3px;cursor:pointer';
+  applyBtn.textContent='Apply';
+  applyBtn.addEventListener('click',function(){
+    fields.forEach(function(d){var el=document.getElementById('g_'+d[1]);if(el)G[d[1]]=+el.value;});
+    persist(); renderAll(); toast('Globals updated');
+  });
+  bar.appendChild(applyBtn);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// NAV BAR
+// ═══════════════════════════════════════════════════════════════════
+function buildNav() {
+  var nav=document.getElementById('nav'); clr(nav);
+  var pages=[['dashboard','Dashboard'],['quarters','Quarterly Data'],['valuation','Valuation'],['compare','Compare'],['formulas','Formulas']];
+  pages.forEach(function(p){
+    var btn=document.createElement('button'); btn.className='nav-btn'; btn.textContent=p[1];
+    if(p[0]===activePage) btn.classList.add('active');
+    (function(pg){btn.addEventListener('click',function(){showPage(pg);});}(p[0]));
+    nav.appendChild(btn);
+  });
+  var hdrRight=document.getElementById('hdr-right'); clr(hdrRight);
+
+  // Save Data: export all companies + globals to a JSON file
+  var saveBtn=document.createElement('button'); saveBtn.className='btn btn-out';
+  saveBtn.style.cssText='color:#7b5ea7;border-color:#7b5ea7;font-size:10px';
+  saveBtn.textContent='Save Data';
+  saveBtn.addEventListener('click',function(){
+    var payload=JSON.stringify({companies:companies,globals:G,version:1},null,2);
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([payload],{type:'application/json'}));
+    a.download='hydrolens-data.json'; a.click();
+    toast('Data saved to hydrolens-data.json');
+  });
+
+  // Load Data: restore companies + globals from a saved JSON file
+  var loadBtn=document.createElement('button'); loadBtn.className='btn btn-out';
+  loadBtn.style.cssText='color:#2a8fbc;border-color:#2a8fbc;font-size:10px';
+  loadBtn.textContent='Load Data';
+  var fileInp=document.createElement('input');
+  fileInp.type='file'; fileInp.accept='.json'; fileInp.style.display='none';
+  fileInp.addEventListener('change',function(){
+    var file=this.files[0]; if(!file) return;
+    var reader=new FileReader();
+    reader.onload=function(e){
+      try{
+        var data=JSON.parse(e.target.result);
+        if(!data.companies||!Array.isArray(data.companies)) throw new Error('bad');
+        companies=data.companies;
+        if(data.globals) Object.assign(G,data.globals);
+        var first=companies.length?companies[0].ticker:null;
+        Object.keys(activeCo).forEach(function(k){activeCo[k]=first;});
+        persist(); buildGbar(); buildCoBar(); buildNav(); renderAll();
+        toast('Loaded '+companies.length+' companies OK');
+      }catch(err){ toast('Error: not a valid HydroLens data file'); }
+    };
+    reader.readAsText(file);
+    this.value='';
+  });
+  loadBtn.addEventListener('click',function(){ fileInp.click(); });
+
+  var expBtn=document.createElement('button'); expBtn.className='btn btn-out';
+  expBtn.style.color='#ccc'; expBtn.style.borderColor='#444'; expBtn.textContent='Export CSV';
+  expBtn.addEventListener('click',exportCSV);
+
+  hdrRight.appendChild(fileInp);
+  hdrRight.appendChild(saveBtn);
+  hdrRight.appendChild(loadBtn);
+  hdrRight.appendChild(expBtn);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════════════
+function showPage(name) {
+  activePage=name;
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
+  var pg=document.getElementById('page-'+name); if(pg) pg.classList.add('active');
+  buildNav();
+  buildCoBar();
+  renderAll();
+}
+
+function renderAll() {
+  if(activePage==='dashboard') renderDash();
+  else if(activePage==='quarters') renderQ();
+  else if(activePage==='valuation') renderVal();
+  else if(activePage==='compare') renderCmp();
+  else if(activePage==='formulas') buildFormulasPage();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ADD COMPANY MODAL
+// ═══════════════════════════════════════════════════════════════════
+function openAddModal() {
+  var modal=document.getElementById('modal');
+  var inner=document.getElementById('modal-inner');
+  clr(inner);
+
+  var h3=document.createElement('h3'); h3.textContent='Add Company'; inner.appendChild(h3);
+
+  var fields=[
+    ['Ticker *','ticker','text','e.g. NHPC'],
+    ['Full Name','name','text','Nepal Hydropower Co.'],
+    ['Capacity (MW)','mw','number','30'],
+    ['Total Shares','shares','number','10000000'],
+    ['CMP (NPR)','cmp','number','350'],
+    ['Opening Loan (NPR)','loan','number','500000000'],
+    ['Bond Balance (NPR)','bond','number','0'],
+    ['Equity (NPR)','equity','number','800000000'],
+    ['Payout Ratio %','payout','number','60'],
+    ['Promoter %','promoter','number','0'],
+    ['Maintenance/Quarter (NPR)','maintenance','number','0'],
+    ['COD Year BS (e.g. 2074)','cod','number',''],
+  ];
+  var grid=document.createElement('div'); grid.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px';
+  fields.forEach(function(f){
+    var div=document.createElement('div'); div.className='mf';
+    var lbl=document.createElement('label'); lbl.textContent=f[0];
+    var inp=document.createElement('input'); inp.type=f[2]; inp.id='m_'+f[1]; inp.placeholder=f[3];
+    inp.style.cssText='width:100%;border:1px solid var(--bdr);border-radius:3px;padding:6px 9px;font-family:monospace;font-size:12px';
+    div.appendChild(lbl); div.appendChild(inp);
+    grid.appendChild(div);
+  });
+  inner.appendChild(grid);
+
+  var btns=document.createElement('div'); btns.style.cssText='display:flex;gap:8px;justify-content:flex-end';
+  var cancelBtn=document.createElement('button'); cancelBtn.className='btn btn-out'; cancelBtn.textContent='Cancel';
+  cancelBtn.addEventListener('click',closeModal);
+  var addBtn=document.createElement('button'); addBtn.className='btn btn-river'; addBtn.textContent='Add Company';
+  addBtn.addEventListener('click',function(){
+    var ticker=(document.getElementById('m_ticker').value||'').trim().toUpperCase();
+    if(!ticker){toast('Ticker required');return;}
+    if(companies.find(function(c){return c.ticker===ticker;})){toast('Already exists');return;}
+    companies.push({
+      ticker:ticker,
+      name:document.getElementById('m_name').value||ticker,
+      mw:+document.getElementById('m_mw').value||0,
+      shares:+document.getElementById('m_shares').value||1000000,
+      cmp:+document.getElementById('m_cmp').value||100,
+      loan:+document.getElementById('m_loan').value||0,
+      bond:+document.getElementById('m_bond').value||0,
+      equity:+document.getElementById('m_equity').value||100000000,
+      payout:+document.getElementById('m_payout').value||60,
+      maintenance:+document.getElementById('m_maintenance').value||0,
+      cod:+document.getElementById('m_cod').value||0,
+      promoter:+document.getElementById('m_promoter').value||0,
+      quarters:[]
+    });
+    persist(); closeModal(); buildCoBar(); renderAll(); toast(ticker+' added');
+  });
+  btns.appendChild(cancelBtn); btns.appendChild(addBtn);
+  inner.appendChild(btns);
+
+  modal.classList.add('open');
+  document.getElementById('m_ticker').focus();
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); }
+
+// ═══════════════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function addQRow(ci) {
+  var co=companies[ci];
+  var actuals=co.quarters.filter(function(q){return !q.projected;});
+  var last=actuals[actuals.length-1];
+  var label='Q1 2082';
+  if(last){var p=parseQY(last.quarter),nxt=nextQY(p[0],p[1]);label='Q'+nxt[0]+' '+nxt[1];}
+  co.quarters=co.quarters.filter(function(q){return !q.projected;});
+  co.quarters.push({quarter:label,revenue:0,opex:0,loanRate:G.loanRate,bondRate:G.bondRate,projected:false});
+  persist(); renderQ();
+}
+
+function exportCSV(){
+  var out=[['Ticker','Quarter','Revenue','OPEX','LoanRate%','BondRate%','LoanBal','FinCost','Maintenance','EBIT','NetProfit','EPS','ROE%','DPS','Type']];
+  companies.forEach(function(co){
+    addProjections(co);
+    calcAll(co).forEach(function(r){
+      out.push([co.ticker,r.quarter,r.revenue,r.opex,
+        f2(r.loanRate),f2(r.bondRate),Math.round(r.loanBalance),
+        Math.round(r.finCost||0),Math.round(r.maintenanceCost||0),
+        Math.round(r.ebit||0),Math.round(r.netProfit||0),
+        f2(r.eps||0),f2(r.roe||0),f2(r.dps||0),
+        r.projected?'PROJECTED':'ACTUAL']);
+    });
+  });
+  var csv=out.map(function(r){return r.join(',');}).join('\n');
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='hydrolens.csv'; a.click(); toast('CSV exported');
+}
+
+function toast(msg){
+  var t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},3000);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SEED DATA
+// ═══════════════════════════════════════════════════════════════════
+function seedData(){
+  companies=[
+    {ticker:"NHPC",name:"Nepal Hydropower Co.",mw:7.5,shares:24671629,cmp:290.1,loan:704327960,bond:0,equity:2403263260,payout:60,maintenance:34646479,cod:2059,quarters:[{quarter:"Q1 2082",revenue:55990430,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:55258200,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"RURU",name:"Ruru Hydropower",mw:5,shares:5673222,cmp:683.8,loan:33893780,bond:0,equity:825042850,payout:55,maintenance:14748333,cod:2071,quarters:[{quarter:"Q1 2082",revenue:53967920,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:38534000,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"MHCL",name:"MHCL",mw:7.5,shares:8000000,cmp:385,loan:454182750,bond:0,equity:710143180,payout:60,maintenance:20474713,cod:2074,mark:2,quarters:[{quarter:"Q1 2082",revenue:72700000,opex:0,loanRate:8,bondRate:8,repairFlag:true},{quarter:"Q2 2082",revenue:56000000,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"SHEL",name:"SHEL",mw:25,shares:29000000,cmp:345,loan:2661651430,bond:0,equity:3343626220,payout:60,maintenance:70000000,cod:2078,quarters:[{quarter:"Q1 2082",revenue:258708340,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:195727000,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"SGHC",name:"SGHC",mw:28.1,shares:15930000,cmp:421,loan:4845609460,bond:0,equity:1314646150,payout:60,maintenance:84000000,cod:2079,quarters:[{quarter:"Q1 2082",revenue:275262610,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:230800000,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"MEN",name:"MEN",mw:47,shares:31232588,cmp:625,loan:2833800820,bond:0,equity:4456161760,payout:60,maintenance:132845000,cod:2078,quarters:[{quarter:"Q1 2082",revenue:642575420,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:271872000,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"HURJA",name:"HURJA",mw:12,shares:19800000,cmp:285.1,loan:1698416590,bond:0,equity:1897569280,payout:60,maintenance:68000000,cod:2079,quarters:[{quarter:"Q1 2082",revenue:187837430,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:106177000,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"RADHI",name:"RADHI",mw:4.4,shares:18389793,cmp:875,loan:356902780,bond:0,equity:3145112940,payout:60,maintenance:24328860,cod:2071,quarters:[{quarter:"Q1 2082",revenue:400173170,opex:0,loanRate:8,bondRate:8},{quarter:"Q2 2082",revenue:67816300,opex:0,loanRate:7.71,bondRate:8}]},
+    {ticker:"AHL",name:"AHL",mw:6.2,shares:3400000,cmp:540.2,loan:839211150,bond:0,equity:262949000,payout:60,maintenance:23714595,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:51964860,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"AHPC",name:"AHPC",mw:12.94,shares:38480030,cmp:307.5,loan:6627520,bond:0,equity:4449993330,payout:60,maintenance:36240000,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:91288700,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:104200000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"AKJCL",name:"AKJCL",mw:8.4,shares:20000000,cmp:370.4,loan:679624590,bond:0,equity:1856407110,payout:60,maintenance:14480000,cod:2070,promoter:0,quarters:[{quarter:"Q1 2082",revenue:79608770,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:63789000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"AKPL",name:"AKPL",mw:25,shares:38959421,cmp:295,loan:3078658500,bond:0,equity:4039712430,payout:60,maintenance:75690000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:194287270,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:244223000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"API",name:"API",mw:62.5,shares:60759278,cmp:338.1,loan:6578982630,bond:0,equity:7144295190,payout:60,maintenance:173000000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:538539170,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:429600000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BARUN",name:"BARUN",mw:4.45,shares:10716300,cmp:375,loan:270389010,bond:0,equity:1215476650,payout:60,maintenance:14273907,cod:2068,promoter:0,quarters:[{quarter:"Q1 2082",revenue:39473750,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:23151000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BEDC",name:"BEDC",mw:3.75,shares:5440534,cmp:528,loan:541700000,bond:0,equity:263965620,payout:60,maintenance:8629226,cod:2074,promoter:0,quarters:[{quarter:"Q1 2082",revenue:30713000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:10096000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BGWT",name:"BGWT",mw:4.41,shares:6782399,cmp:771,loan:194000000,bond:0,equity:738647480,payout:60,maintenance:20789866,cod:2069,promoter:0,quarters:[{quarter:"Q1 2082",revenue:39258690,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:42300000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BHCL",name:"BHCL",mw:4.55,shares:9091013,cmp:591,loan:294640400,bond:0,equity:975830380,payout:60,maintenance:16300000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:41695520,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:54720000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BHDC",name:"BHDC",mw:6.6,shares:11298000,cmp:496,loan:1534351350,bond:0,equity:1389702520,payout:60,maintenance:51640000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:166448550,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:111200000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BHL",name:"BHL",mw:36,shares:36559400,cmp:237.3,loan:5506333800,bond:0,equity:2955865660,payout:60,maintenance:117500000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:381044130,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:329660000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BHPL",name:"BHPL",mw:4.95,shares:2500000,cmp:581,loan:190117220,bond:0,equity:127811620,payout:60,maintenance:3565614,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:14637930,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:6013000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BNHC",name:"BNHC",mw:5,shares:4000000,cmp:370,loan:982672160,bond:0,equity:334332310,payout:60,maintenance:19300000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:50916160,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:54250000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"BPCL",name:"BPCL",mw:21.4,shares:34090650,cmp:743.9,loan:0,bond:0,equity:7104353000,payout:60,maintenance:132500000,cod:2060,promoter:0,quarters:[{quarter:"Q1 2082",revenue:134450000,opex:0,loanRate:10.5,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:163000000,opex:0,loanRate:10.5,bondRate:8,projected:false}]},
+    {ticker:"BUNGAL",name:"BUNGAL",mw:10.7,shares:8300000,cmp:665,loan:2118271620,bond:0,equity:735448300,payout:60,maintenance:38400000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:112477349,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:72782218,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"CHCL",name:"CHCL",mw:22.1,shares:94849886,cmp:510,loan:0,bond:0,equity:11463714670,payout:60,maintenance:108000000,cod:2055,promoter:0,quarters:[{quarter:"Q1 2082",revenue:386224340,opex:0,loanRate:10.5,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:310000000,opex:0,loanRate:10.5,bondRate:8,projected:false}]},
+    {ticker:"CHL",name:"CHL",mw:6,shares:7739550,cmp:318,loan:670961050,bond:0,equity:662394390,payout:60,maintenance:24700000,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:57700820,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:50800000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"CKHL",name:"CKHL",mw:4.7,shares:4000000,cmp:722,loan:743764250,bond:0,equity:382858160,payout:60,maintenance:11800000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:47273920,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:35275000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"DHEL",name:"DHEL",mw:12,shares:10305000,cmp:810,loan:1453626430,bond:0,equity:1352715060,payout:60,maintenance:14500000,cod:2079,promoter:0,quarters:[{quarter:"Q2 2082",revenue:43642083,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"DHPL",name:"DHPL",mw:4,shares:2640000,cmp:323,loan:592654000,bond:0,equity:17484700,payout:60,maintenance:12800000,cod:2017,promoter:0,quarters:[{quarter:"Q1 2082",revenue:34963000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:23100000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"DOLTI",name:"DOLTI",mw:4.8,shares:5364860,cmp:528,loan:691496450,bond:0,equity:319453980,payout:60,maintenance:13500000,cod:2076,promoter:0,quarters:[{quarter:"Q1 2082",revenue:47753560,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:14240000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"DORDI",name:"DORDI",mw:12,shares:21085208,cmp:311,loan:649401280,bond:0,equity:2218626620,payout:60,maintenance:44400000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:80060210,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:68368000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"EHPL",name:"EHPL",mw:5,shares:6200000,cmp:431.5,loan:616126650,bond:0,equity:482760390,payout:60,maintenance:16700000,cod:2076,promoter:0,quarters:[{quarter:"Q1 2082",revenue:48268400,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:38670000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"GHL",name:"GHL",mw:5,shares:16500000,cmp:273,loan:684570760,bond:0,equity:1578270780,payout:60,maintenance:29700000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:36517440,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:35422000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"GLH",name:"GLH",mw:40,shares:18000000,cmp:293.8,loan:8061308850,bond:0,equity:1985868300,payout:60,maintenance:0,cod:2083,promoter:0,mark:1,quarters:[]},
+    {ticker:"GVL",name:"GVL",mw:52.4,shares:34375000,cmp:514,loan:6454279720,bond:0,equity:4295787010,payout:60,maintenance:172000000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:576092880,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:436600000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"HDHPC",name:"HDHPC",mw:12.455,shares:28000000,cmp:240,loan:195087560,bond:0,equity:2105755320,payout:60,maintenance:37800000,cod:2075,promoter:0,quarters:[{quarter:"Q1 2082",revenue:69604770,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"HHL",name:"HHL",mw:12,shares:10950000,cmp:371,loan:1338191900,bond:0,equity:912682330,payout:60,maintenance:41700000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:106577210,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:80567000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"HIMSTAR",name:"HIMSTAR",mw:5,shares:3730000,cmp:999,loan:890056830,bond:0,equity:355488950,payout:60,maintenance:39000000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:36061530,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:69700000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"HPPL",name:"HPPL",mw:27,shares:10654170,cmp:518,loan:4080101980,bond:0,equity:1342631760,payout:60,maintenance:80300000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:216050050,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:182000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"IHL",name:"IHL",mw:9.7,shares:6000000,cmp:538.9,loan:1796182790,bond:0,equity:588114030,payout:60,maintenance:41000000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:79458830,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:75600000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"JOSHI",name:"JOSHI",mw:3,shares:6128100,cmp:315,loan:0,bond:0,equity:415986480,payout:60,maintenance:7300000,cod:2071,promoter:0,quarters:[{quarter:"Q1 2082",revenue:4866790,opex:0,loanRate:9.5,bondRate:8,projected:false}]},
+    {ticker:"KBSH",name:"KBSH",mw:1.34,shares:1340542,cmp:1700,loan:24644990,bond:0,equity:190033520,payout:60,maintenance:4700000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:8198580,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:11255000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"KKHC",name:"KKHC",mw:6.36,shares:9314286,cmp:309,loan:617640000,bond:0,equity:830070000,payout:60,maintenance:18700000,cod:2073,promoter:0,quarters:[{quarter:"Q1 2082",revenue:18221.3,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:45400000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"KPCL",name:"KPCL",mw:6,shares:9993259,cmp:548.1,loan:45357110,bond:0,equity:1135746400,payout:60,maintenance:23230000,cod:2073,promoter:0,quarters:[{quarter:"Q1 2082",revenue:69686820,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:51942000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"LEC",name:"LEC",mw:25,shares:22500000,cmp:251.5,loan:4449508520,bond:0,equity:1559754930,payout:60,maintenance:40000000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:147551590,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MABEL",name:"MABEL",mw:4.95,shares:3858240,cmp:780,loan:788057000,bond:0,equity:398608570,payout:60,maintenance:13000000,cod:2081,promoter:0,quarters:[{quarter:"Q2 2082",revenue:40832910,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MAKAR",name:"MAKAR",mw:13.4,shares:7600000,cmp:565,loan:1885672910,bond:0,equity:872871660,payout:60,maintenance:44000000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:127764240,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:124000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MANDU",name:"MANDU",mw:22,shares:13636370,cmp:849,loan:3013045960,bond:0,equity:2083946320,payout:60,maintenance:57700000,cod:2076,promoter:0,quarters:[{quarter:"Q1 2082",revenue:166425260,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:230000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MBJC",name:"MBJC",mw:102,shares:60000000,cmp:311,loan:16615742000,bond:0,equity:5666381860,payout:60,maintenance:291100000,cod:2082,promoter:0,mark:2,quarters:[{quarter:"Q1 2082",revenue:10211520,opex:0,loanRate:8,bondRate:8,projected:false,repairFlag:true},{quarter:"Q2 2082",revenue:811323290,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MCHL",name:"MCHL",mw:4.72,shares:5425833,cmp:421,loan:1198316000,bond:0,equity:-118945000,payout:60,maintenance:16400000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:49229820,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:33100000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MEHL",name:"MEHL",mw:5,shares:8000000,cmp:479,loan:0,bond:0,equity:503405560,payout:60,maintenance:22100000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:54122790,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:34700000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MEL",name:"MEL",mw:10,shares:29000000,cmp:300,loan:3544434000,bond:0,equity:1705262000,payout:60,maintenance:83300000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:108617000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:112000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MHL",name:"MHL",mw:7,shares:6467670,cmp:548,loan:239783000,bond:0,equity:728639710,payout:60,maintenance:6100000,cod:2073,promoter:0,quarters:[{quarter:"Q1 2082",revenue:44889000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:28250000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MHNL",name:"MHNL",mw:7,shares:12500000,cmp:287,loan:2788783540,bond:0,equity:389488470,payout:60,maintenance:50000000,cod:2075,promoter:0,quarters:[{quarter:"Q1 2082",revenue:195552420,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:15000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MKHC",name:"MKHC",mw:14.9,shares:10000000,cmp:353,loan:2350913000,bond:0,equity:646084000,payout:60,maintenance:45700000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:139221000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:99600000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MKHL",name:"MKHL",mw:12,shares:3921568,cmp:860,loan:285959670,bond:0,equity:389577960,payout:60,maintenance:7100000,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:19721020,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:0,opex:0,loanRate:8,bondRate:8,projected:false,repairFlag:true}]},
+    {ticker:"MKJC",name:"MKJC",mw:5,shares:3763198,cmp:547.9,loan:286789000,bond:0,equity:399696500,payout:60,maintenance:15800000,cod:2075,promoter:0,quarters:[{quarter:"Q1 2082",revenue:32940540,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:30500000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MMKJL",name:"MMKJL",mw:14.3,shares:10000000,cmp:579,loan:2068944150,bond:0,equity:980425170,payout:60,maintenance:46900000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:149706900,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:109000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"MSHL",name:"MSHL",mw:9.5,shares:7484000,cmp:823.9,loan:1221232470,bond:0,equity:973934850,payout:60,maintenance:27400000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:89738930,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:78500000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"NGPL",name:"NGPL",mw:4.95,shares:37025584,cmp:460,loan:438000000,bond:0,equity:5842848000,payout:60,maintenance:16300000,cod:2069,promoter:0,quarters:[{quarter:"Q1 2082",revenue:46224280,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:40000000,opex:0,loanRate:8,bondRate:8,projected:false}]},
+    {ticker:"NHDL",name:"NHDL",mw:3.52,shares:4231340,cmp:694,loan:105999000,bond:0,equity:515222000,payout:60,maintenance:10115000,cod:2081,promoter:0,mark:0,quarters:[{quarter:"Q1 2082",revenue:36847000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:37000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"NYADI",name:"NYADI",mw:30,shares:15000000,cmp:419,loan:4416053000,bond:0,equity:1107568000,payout:60,maintenance:84000000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:170728000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:276000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"PHCL",name:"PHCL",mw:54,shares:32000000,cmp:320,loan:0,bond:0,equity:3206174840,payout:60,maintenance:128700000,cod:2080,promoter:0,mark:2,quarters:[{quarter:"Q1 2082",revenue:266580540,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:330850000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"PMHPL",name:"PMHPL",mw:18.1,shares:11000000,cmp:386,loan:1479805760,bond:0,equity:934477980,payout:60,maintenance:46000000,cod:2074,promoter:0,quarters:[{quarter:"Q1 2082",revenue:118945320,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:113900000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"PPCL",name:"PPCL",mw:14.9,shares:9625000,cmp:424,loan:1801426620,bond:0,equity:954835810,payout:60,maintenance:46000000,cod:2070,promoter:0,quarters:[{quarter:"Q1 2082",revenue:145240320,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:94000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"PPL",name:"PPL",mw:4.96,shares:9489000,cmp:405.9,loan:0,bond:0,equity:992986000,payout:60,maintenance:15500000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:31724000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:0,opex:0,loanRate:8,bondRate:8,projected:false,repairFlag:true}]},
+    {ticker:"RAWA",name:"RAWA",mw:3,shares:2800000,cmp:740,loan:422473130,bond:0,equity:232893490,payout:60,maintenance:11500000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:30911350,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:28500000,opex:0,loanRate:7.71,bondRate:7.71,projected:false}]},
+    {ticker:"RFPL",name:"RFPL",mw:10.3,shares:14000000,cmp:412.8,loan:1143491270,bond:0,equity:1671424880,payout:60,maintenance:24000000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:100681180,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:62160000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"RHGCL",name:"RHGCL",mw:5,shares:12255876,cmp:305,loan:344870260,bond:0,equity:1173542440,payout:60,maintenance:21000000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:17380000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:39700000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"RHPL",name:"RHPL",mw:111,shares:68421000,cmp:307.9,loan:17262405000,bond:0,equity:4949458000,payout:60,maintenance:319900000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:0,opex:0,loanRate:8,bondRate:8,projected:false,repairFlag:true},{quarter:"Q2 2082",revenue:265152000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"RIDI",name:"RIDI",mw:21.3,shares:23233518,cmp:350,loan:11379803410,bond:0,equity:2360979250,payout:60,maintenance:54000000,cod:2076,promoter:0,quarters:[{quarter:"Q1 2082",revenue:119207210,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:101000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SAHAS",name:"SAHAS",mw:86,shares:45738000,cmp:616,loan:10874885430,bond:0,equity:7803045370,payout:60,maintenance:239000000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:925328740,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:781000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SANVI",name:"SANVI",mw:12.8,shares:8800000,cmp:835,loan:1688643510,bond:0,equity:1040930510,payout:60,maintenance:19000000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:110746430,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SHPC",name:"SHPC",mw:29,shares:37379937,cmp:558.7,loan:349946740,bond:0,equity:6317117650,payout:60,maintenance:67000000,cod:2072,promoter:0,quarters:[{quarter:"Q1 2082",revenue:221276230,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:1200000,opex:0,loanRate:7.71,bondRate:8,projected:false,repairFlag:true}]},
+    {ticker:"SIKLES",name:"SIKLES",mw:13,shares:8500000,cmp:692.9,loan:895929000,bond:0,equity:956906000,payout:60,maintenance:35400000,cod:2075,promoter:0,quarters:[{quarter:"Q1 2082",revenue:131103920,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:74300000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SJCL",name:"SJCL",mw:57.3,shares:36500000,cmp:315,loan:9456223460,bond:0,equity:3083740550,payout:60,maintenance:216335000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:558646270,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:346000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SMH",name:"SMH",mw:7.8,shares:5350000,cmp:639,loan:689700000,bond:0,equity:622806910,payout:60,maintenance:40000000,cod:2075,promoter:0,quarters:[{quarter:"Q1 2082",revenue:68941210,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:41000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SMHL",name:"SMHL",mw:25,shares:22050000,cmp:527,loan:6846305000,bond:0,equity:2552480000,payout:60,maintenance:110000000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:395563140,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:277000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SMJC",name:"SMJC",mw:9.6,shares:11732000,cmp:490,loan:1149620000,bond:0,equity:1263907000,payout:60,maintenance:24700000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:81157390,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:41500000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SPC",name:"SPC",mw:24,shares:5000000,cmp:513.8,loan:1394980900,bond:0,equity:529632930,payout:60,maintenance:30000000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:78418000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:22900000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SPHL",name:"SPHL",mw:2.5,shares:3000000,cmp:571.9,loan:222464150,bond:0,equity:288394740,payout:60,maintenance:8600000,cod:2073,promoter:0,quarters:[{quarter:"Q1 2082",revenue:27439870,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:13000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SPL",name:"SPL",mw:1,shares:2000000,cmp:746.1,loan:35183120,bond:0,equity:202406020,payout:60,maintenance:2400000,cod:2068,promoter:0,quarters:[{quarter:"Q1 2082",revenue:6232290,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:5768000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"SSHL",name:"SSHL",mw:22.2,shares:29528000,cmp:229.8,loan:2970517590,bond:0,equity:1673917300,payout:60,maintenance:54600000,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:149690650,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:108000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"TAMOR",name:"TAMOR",mw:73,shares:33325000,cmp:432,loan:9407029550,bond:0,equity:3815381590,payout:60,maintenance:186000000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:580429870,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:311000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"TPC",name:"TPC",mw:7.5,shares:8000000,cmp:425,loan:387401370,bond:0,equity:806796920,payout:60,maintenance:15700000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:82307760,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:31600000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"TSHL",name:"TSHL",mw:6.6,shares:4925000,cmp:811.1,loan:877956000,bond:0,equity:322943660,payout:60,maintenance:29000000,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:60039510,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:20000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"TVCL",name:"TVCL",mw:46,shares:17891627,cmp:613.1,loan:4233799000,bond:0,equity:1431020000,payout:60,maintenance:10700000,cod:2069,promoter:0,quarters:[]},
+    {ticker:"UHEWA",name:"UHEWA",mw:8.5,shares:5000000,cmp:582.3,loan:0,bond:0,equity:658628560,payout:60,maintenance:22600000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:93359910,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:58000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"ULHC",name:"ULHC",mw:4,shares:5098040,cmp:555,loan:567599910,bond:0,equity:500960000,payout:60,maintenance:116642000,cod:2082,promoter:0,quarters:[]},
+    {ticker:"UMHL",name:"UMHL",mw:25,shares:12305000,cmp:629.9,loan:750000000,bond:0,equity:1361751000,payout:60,maintenance:38000000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:76340000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:74276000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"UMRH",name:"UMRH",mw:7,shares:4608240,cmp:576,loan:805950390,bond:0,equity:535601110,payout:60,maintenance:18600000,cod:2076,promoter:0,quarters:[{quarter:"Q1 2082",revenue:63338000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:48000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"UNHPL",name:"UNHPL",mw:3,shares:7500000,cmp:490.8,loan:55688000,bond:0,equity:781293000,payout:60,maintenance:11000000,cod:2075,promoter:0,quarters:[{quarter:"Q1 2082",revenue:27752160,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:21800000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"UPCL",name:"UPCL",mw:10,shares:24851236,cmp:403,loan:1352372670,bond:0,equity:2635885080,payout:60,maintenance:22800000,cod:2080,promoter:0,quarters:[{quarter:"Q1 2082",revenue:95358000,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:78000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"UPPER",name:"UPPER",mw:456,shares:211800000,cmp:218,loan:70188293590,bond:0,equity:10599257040,payout:60,maintenance:1165000000,cod:2078,promoter:0,quarters:[{quarter:"Q1 2082",revenue:3861100930,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:2225000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"USHEC",name:"USHEC",mw:23.5,shares:13500000,cmp:498,loan:3225973780,bond:0,equity:1594665140,payout:60,maintenance:78600000,cod:2077,promoter:0,quarters:[{quarter:"Q1 2082",revenue:258348198,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:213300000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"USHL",name:"USHL",mw:2.4,shares:2200000,cmp:753.9,loan:379493510,bond:0,equity:207125390,payout:60,maintenance:4244000,cod:2079,promoter:0,quarters:[{quarter:"Q1 2082",revenue:18949350,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:19444000,opex:0,loanRate:7.71,bondRate:8,projected:false}]},
+    {ticker:"VLUCL",name:"VLUCL",mw:25,shares:19125000,cmp:598,loan:4100000000,bond:0,equity:2460089000,payout:60,maintenance:84000000,cod:2081,promoter:0,quarters:[{quarter:"Q1 2082",revenue:97304140,opex:0,loanRate:8,bondRate:8,projected:false},{quarter:"Q2 2082",revenue:157000000,opex:0,loanRate:7.71,bondRate:8,projected:false}]}
+  ];
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════
+hydrate();
+buildGbar();
+buildNav();
+buildCoBar();
+buildFormulasPage();
+showPage('dashboard');
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeModal();});
+document.getElementById('modal').addEventListener('click',function(e){if(e.target===this)closeModal();});
+</script>
+</body>
+</html>
